@@ -30,6 +30,7 @@ import { OfflineBanner } from "../components/offline-banner";
 import ServiceWorkerRegistration from "../components/pwa/service-worker-registration";
 import InstallBanner from "../components/pwa/install-banner";
 import type { Metadata, Viewport } from "next";
+import "./auth-redesign.css";
 
 import { Patrick_Hand, Space_Grotesk } from "next/font/google";
 
