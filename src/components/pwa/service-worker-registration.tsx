@@ -5,6 +5,17 @@ import { useEffect } from "react";
 export default function ServiceWorkerRegistration() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    if (process.env.NODE_ENV === "development") {
+      void navigator.serviceWorker.getRegistrations().then((registrations) => {
+        registrations.forEach((registration) => void registration.unregister());
+      });
+      if ("caches" in window) {
+        void caches.keys().then((names) => {
+          names.filter((name) => name.startsWith("routivity-")).forEach((name) => void caches.delete(name));
+        });
+      }
+      return;
+    }
     let refreshing = false;
     const onControllerChange = () => {
       if (refreshing) return;

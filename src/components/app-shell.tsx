@@ -16,11 +16,14 @@ import { TripNowDashboard } from "./trip-now-dashboard";
 import { LoadingScreen } from "./loading-screen";
 import { ExpenseModal } from "./expense-modal";
 import { preloadBikeLoader } from "./bike-loader";
-type Trip = { id: string; name: string; startDate: string; endDate: string; currency: string; timezone: string };
+type Trip = { id: string; name: string; startDate: string; endDate: string; currency: string; timezone: string; members: number; distanceKm: number };
 type Props = { user: { name: string; email: string }; trips: Trip[]; initialTripId?: string; initialView?: "Analytics" };
 const SchedulingPanel = ItineraryTools;
 const tabs = [{ label: "Itinerary", icon: CalendarDays }, { label: "Budget", icon: WalletCards }, { label: "Settlements", icon: CircleDollarSign }, { label: "Analytics", icon: BarChart3 }];
 function date(value: string) { return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value + "T00:00:00")); }
+function dateParts(value: string) { const parts = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", year: "numeric" }).formatToParts(new Date(value + "T00:00:00")); return { day: parts.find((part) => part.type === "day")?.value || "—", month: parts.find((part) => part.type === "month")?.value || "—", year: parts.find((part) => part.type === "year")?.value || "—" }; }
+function tripDays(start: string, end: string) { return Math.max(1, Math.round((new Date(end + "T00:00:00").getTime() - new Date(start + "T00:00:00").getTime()) / 86400000) + 1); }
+function AnimatedMetric({ value }: { value: number }) { const valueRef = useRef<HTMLSpanElement>(null); useEffect(() => { if (!valueRef.current) return; const target = { value: 0 }; const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; const tween = gsap.to(target, { value, duration: reduced ? 0 : 1.15, delay: 0.1, ease: "power3.out", onUpdate: () => { if (valueRef.current) valueRef.current.textContent = Math.round(target.value).toLocaleString("en-IN"); } }); return () => { tween.kill(); }; }, [value]); return <span className="trip-metric-value" ref={valueRef}>0</span>; }
 function tripStatus(trip: Trip) { const today = new Date().toISOString().slice(0, 10); return today < trip.startDate ? "UPCOMING" : today > trip.endDate ? "PAST" : "ACTIVE"; }
 export function AppShell({ user, trips, initialTripId, initialView }: Props) {
   const router = useRouter();
@@ -157,7 +160,10 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
                 <g className="hub-contours"><path d="M20 145c92-66 151-12 192 31s82 44 121 4" /><path d="M20 166c89-61 142-11 184 30s87 50 130 5" /><path d="M20 188c83-52 132-11 177 29s90 51 139 8" /><path d="M520 505c71-70 117-32 151 7s55 43 91 15" /></g>
                 <path className="hub-route" d="M-20 387 C 140 510, 208 452, 300 330 S 475 125, 780 237" />
                 <g className="hub-crosshairs"><path d="M54 195h12m-6-6v12M704 190h12m-6-6v12M61 530h12m-6-6v12M688 498h12m-6-6v12M380 146h12m-6-6v12" /></g>
-                <g className="hub-waypoints"><circle cx="216" cy="452" r="3" /><circle cx="552" cy="164" r="3" /></g>
+                <g className="hub-waypoints">
+                  <circle className="hub-waypoint" cx="216" cy="452" r="3" />
+                  <circle className="hub-waypoint" cx="552" cy="164" r="3" />
+                </g>
               </svg>
             </div>
             <div className="hub-hero hub-entrance">
@@ -186,11 +192,18 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
                       <div className="trip-card-line">
                         <span className={`trip-status ${status.toLowerCase()}`}><b />{status}</span>
                       </div>
-                      <h2>{trip.name}</h2>
+                      <div className="trip-card-heading">
+                        <h2>{trip.name}</h2>
+                        <div className="trip-card-dates" aria-label={`From ${date(trip.startDate)} to ${date(trip.endDate)}`}>
+                          {[{ label: "Start", value: trip.startDate }, { label: "End", value: trip.endDate }].map(({ label, value }) => { const parts = dateParts(value); return <div key={label} className="trip-date-block"><span>{label}</span><strong>{parts.day}</strong><em>{parts.month}</em><small>{parts.year}</small></div>; })}
+                        </div>
+                      </div>
+                      <div className="trip-card-meta"><span><UserRound size={14} /> {trip.members} {trip.members === 1 ? "member" : "members"}</span></div>
+                      <div className="trip-card-stats" aria-label="Trip summary">
+                        <span><b><AnimatedMetric value={tripDays(trip.startDate, trip.endDate)} /></b> Days</span><i>|</i><span><b><AnimatedMetric value={Math.max(0, tripDays(trip.startDate, trip.endDate) - 1)} /></b> Nights</span><i>|</i><span><b><AnimatedMetric value={trip.distanceKm} /></b> Kms</span>
+                      </div>
                       <div className="trip-card-footer">
-                      <p>
-                        <CalendarDays size={14} /> {date(trip.startDate)} – {date(trip.endDate)}
-                      </p>
+                      <span className="trip-card-route"><CalendarDays size={14} /> Full route overview</span>
                       <button className="open-trip" onClick={() => selectTrip(trip.id)}>
                         Open<span>↗</span>
                       </button>

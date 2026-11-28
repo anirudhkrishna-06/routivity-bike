@@ -5,6 +5,7 @@ import { FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import InstallPrompt from "@/components/pwa/install-prompt";
 import { BikeLoader } from "@/components/bike-loader";
+import { LoadingScreen } from "@/components/loading-screen";
 import gsap from "gsap";
 
 type Mode = "login" | "register" | "magic";
@@ -339,14 +340,14 @@ export default function SignInPage() {
         error?: string;
         developmentLink?: string;
       };
-      setPending(false);
-
       if (!response.ok) {
+        setPending(false);
         setError(payload.error || "Unable to sign in.");
         return;
       }
 
       if (mode === "magic") {
+        setPending(false);
         setMagicLink(
           payload.developmentLink ||
             "Check your email for a secure sign-in link."
@@ -775,6 +776,7 @@ export default function SignInPage() {
       <footer className="rtv-auth-footer">
         Routivity — Calm routes, clear splits, better journeys.
       </footer>
+      {pending && <LoadingScreen label="Finding your trips…" />}
     </main>
   );
 }
