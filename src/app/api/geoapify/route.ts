@@ -32,7 +32,14 @@ export async function GET(request: Request) {
     url.searchParams.set("apiKey", apiKey);
     const response = await fetch(url, { next: { revalidate: 300 } });
     if (!response.ok) throw new Error("Unable to search places");
-    const body = await response.json() as { features?: unknown[] };
+    let body = await response.json() as { features?: unknown[] };
+    // Keep local results preferred, but recover when Geoapify has no match
+    // inside the city radius for a valid tourist-place query.
+    if ((!body.features || body.features.length === 0) && context && url.searchParams.has("filter")) {
+      url.searchParams.delete("filter");
+      const fallback = await fetch(url, { next: { revalidate: 300 } });
+      if (fallback.ok) body = await fallback.json() as { features?: unknown[] };
+    }
     return NextResponse.json({ features: body.features || [] });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to search places" }, { status: 400 });

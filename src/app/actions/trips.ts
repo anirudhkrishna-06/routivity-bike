@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { assertTripMember } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -61,10 +61,14 @@ type BudgetInput = {
   effectiveFrom?: string;
 };
 type Db = NonNullable<typeof db>;
-type Tx = Pick<Db, "select" | "insert" | "update">;
+type Tx = Pick<Db, "select" | "insert" | "update" | "execute">;
 
 function tokenHash(value: string) {
   return createHash("sha256").update(value).digest("hex");
+}
+function proposalMutationKey(proposalId: string, action: "apply" | "undo") {
+  const hex = createHash("sha256").update(`${action}:${proposalId}`).digest("hex").slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
 }
 async function actor() {
   const user = await getCurrentUser();
@@ -96,6 +100,22 @@ async function member(tripId: string, ownerOnly = false) {
     throw new Error("Owner access required");
   return { user, membership };
 }
+
+export async function requireTripMember(tripId: string) {
+  return member(tripId);
+}
+
+export async function getItineraryVersion(tripId: string) {
+  await member(tripId);
+  if (!db) throw new Error("Database is not configured");
+  const trip = await db
+    .select({ itineraryVersion: trips.itineraryVersion })
+    .from(trips)
+    .where(eq(trips.id, tripId))
+    .limit(1);
+  if (!trip[0]) throw new Error("Trip not found");
+  return trip[0].itineraryVersion;
+}
 function datesBetween(start: string, end: string) {
   const dates: string[] = [];
   for (
@@ -126,7 +146,7 @@ async function ensureNoOverlap(
   exceptId?: string,
 ) {
   if (!startTime || !endTime) return;
-  const existing = await tx
+  const [conflict] = await tx
     .select({
       id: activities.id,
       title: activities.title,
@@ -139,15 +159,47 @@ async function ensureNoOverlap(
         eq(activities.tripId, tripId),
         eq(activities.dayId, dayId),
         eq(activities.archived, false),
+        ...(exceptId ? [ne(activities.id, exceptId)] : []),
+        lt(activities.startTime, endTime),
+        gt(activities.endTime, startTime),
       ),
-    );
-  const conflict = existing.find(
-    (item) =>
-      item.id !== exceptId &&
-      overlaps(startTime, endTime, item.startTime, item.endTime),
-  );
+    )
+    .limit(1);
   if (conflict)
     throw new Error("OVERLAP:" + conflict.id + ":" + conflict.title);
+}
+
+async function bumpItineraryVersion(tx: Tx, tripId: string) {
+  const [trip] = await tx
+    .update(trips)
+    .set({ itineraryVersion: sql`${trips.itineraryVersion} + 1`, updatedAt: new Date() })
+    .where(eq(trips.id, tripId))
+    .returning({ itineraryVersion: trips.itineraryVersion });
+  if (!trip) throw new Error("Trip not found");
+  return trip.itineraryVersion;
+}
+
+async function claimMutation(tx: Tx, input: { idempotencyKey: string; tripId: string; actorId: string }) {
+  const [claimed] = await tx
+    .insert(mutations)
+    .values({ ...input, result: "__pending__" })
+    .onConflictDoNothing({ target: mutations.idempotencyKey })
+    .returning({ id: mutations.id });
+  if (claimed) return { replay: undefined as unknown };
+  const [existing] = await tx
+    .select({ result: mutations.result })
+    .from(mutations)
+    .where(eq(mutations.idempotencyKey, input.idempotencyKey))
+    .limit(1);
+  if (!existing || existing.result === "__pending__") throw new Error("Unable to resolve idempotency key");
+  return { replay: JSON.parse(existing.result) as unknown };
+}
+
+async function completeMutation(tx: Tx, idempotencyKey: string, result: unknown) {
+  await tx
+    .update(mutations)
+    .set({ result: JSON.stringify(result) })
+    .where(eq(mutations.idempotencyKey, idempotencyKey));
 }
 async function audit(
   tx: Tx,
@@ -483,6 +535,54 @@ export async function listTripDays(tripId: string) {
   });
 }
 
+export async function listTripItinerary(tripId: string) {
+  await member(tripId);
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db
+    .select({
+      day: {
+        id: itineraryDays.id,
+        dayNumber: itineraryDays.dayNumber,
+        date: itineraryDays.date,
+        location: itineraryDays.location,
+      },
+      activity: {
+        id: activities.id,
+        dayNumber: itineraryDays.dayNumber,
+        date: itineraryDays.date,
+        type: activities.type,
+        title: activities.title,
+        startTime: activities.startTime,
+        endTime: activities.endTime,
+        origin: activities.origin,
+        destination: activities.destination,
+        location: activities.location,
+        locationLat: activities.locationLat,
+        locationLon: activities.locationLon,
+        mapsUrl: activities.mapsUrl,
+        notes: activities.notes,
+        commitment: activities.commitment,
+        timeWindow: activities.timeWindow,
+        durationMin: activities.durationMin,
+        travelMode: activities.travelMode,
+        stayNights: activities.stayNights,
+        distanceKmMilli: activities.distanceKmMilli,
+        bikeId: activities.bikeId,
+        status: activities.status,
+        sortOrder: activities.sortOrder,
+      },
+    })
+    .from(itineraryDays)
+    .leftJoin(activities, and(eq(activities.dayId, itineraryDays.id), eq(activities.archived, false)))
+    .where(eq(itineraryDays.tripId, tripId))
+    .orderBy(asc(itineraryDays.dayNumber), asc(activities.sortOrder));
+  const days = rows.filter((row, index) => index === 0 || rows[index - 1]?.day.id !== row.day.id).map((row) => row.day);
+  return {
+    days,
+    activities: rows.flatMap((row) => row.activity?.id ? [row.activity] : []),
+  };
+}
+
 export async function acceptInvite(rawToken: string) {
   const user = await actor();
   if (!db) throw new Error("Database is not configured");
@@ -532,11 +632,14 @@ export async function importTrip(input: {
 }) {
   const user = await actor();
   if (!db) throw new Error("Database is not configured");
-  const existing = await db.query.mutations.findFirst({
-    where: eq(mutations.idempotencyKey, input.idempotencyKey),
-  });
-  if (existing) return JSON.parse(existing.result) as { tripId: string };
   const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.idempotencyKey}))`);
+    const [existing] = await tx
+      .select({ result: mutations.result })
+      .from(mutations)
+      .where(eq(mutations.idempotencyKey, input.idempotencyKey))
+      .limit(1);
+    if (existing) return JSON.parse(existing.result) as { tripId: string };
     const [trip] = await tx
       .insert(trips)
       .values({
@@ -545,6 +648,7 @@ export async function importTrip(input: {
         endDate: input.trip.endDate,
         timezone: input.trip.timezone,
         currency: input.trip.currency || "INR",
+        itineraryVersion: 1,
         createdBy: user.id,
       })
       .returning();
@@ -655,6 +759,9 @@ export async function createActivity(input: {
     ? await db.query.bikes.findFirst({ where: eq(bikes.tripId, input.tripId) })
     : undefined;
   const result = await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    await bumpItineraryVersion(tx, input.tripId);
     await ensureNoOverlap(
       tx,
       input.tripId,
@@ -698,6 +805,7 @@ export async function createActivity(input: {
       created.id,
       input.activity,
     );
+    await completeMutation(tx, input.idempotencyKey, created);
     return created;
   });
   await invalidateTripCache(input.tripId);
@@ -712,39 +820,34 @@ export async function updateActivity(input: {
 }) {
   const { user } = await member(input.tripId);
   if (!db) throw new Error("Database is not configured");
-  const existingMutation = await db.query.mutations.findFirst({ where: eq(mutations.idempotencyKey, input.idempotencyKey) });
-  if (existingMutation) return JSON.parse(existingMutation.result);
   if (Object.keys(input.change).length === 1 && input.change.status) {
     const result = await db.transaction(async (tx) => {
+      const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+      if (claim.replay !== undefined) return claim.replay;
+      await bumpItineraryVersion(tx, input.tripId);
       const [updated] = await tx.update(activities).set({ status: input.change.status, updatedAt: new Date() }).where(and(eq(activities.id, input.activityId), eq(activities.tripId, input.tripId), eq(activities.archived, false))).returning({ id: activities.id, status: activities.status });
       if (!updated) throw new Error("Activity not found");
       await audit(tx, input.tripId, user.id, "updated", input.activityId, input.change);
-      await tx.insert(mutations).values({ idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id, result: JSON.stringify(updated) });
+      await completeMutation(tx, input.idempotencyKey, updated);
       return updated;
     });
     await invalidateTripCache(input.tripId);
     return result;
   }
-  const current = await db.query.activities.findFirst({
-    where: and(
-      eq(activities.id, input.activityId),
-      eq(activities.tripId, input.tripId),
-      eq(activities.archived, false),
-    ),
-  });
-  if (!current) throw new Error("Activity not found");
-  const day = input.change.date
-    ? await db.query.itineraryDays.findFirst({
-        where: and(
-          eq(itineraryDays.tripId, input.tripId),
-          eq(itineraryDays.date, input.change.date),
-        ),
-      })
-    : await db.query.itineraryDays.findFirst({
-        where: eq(itineraryDays.id, current.dayId),
-      });
-  if (!day) throw new Error("Activity date is outside the trip");
   const result = await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    await bumpItineraryVersion(tx, input.tripId);
+    const [current] = await tx
+      .select()
+      .from(activities)
+      .where(and(eq(activities.id, input.activityId), eq(activities.tripId, input.tripId), eq(activities.archived, false)))
+      .limit(1);
+    if (!current) throw new Error("Activity not found");
+    const [day] = input.change.date
+      ? await tx.select().from(itineraryDays).where(and(eq(itineraryDays.tripId, input.tripId), eq(itineraryDays.date, input.change.date))).limit(1)
+      : await tx.select().from(itineraryDays).where(eq(itineraryDays.id, current.dayId)).limit(1);
+    if (!day) throw new Error("Activity date is outside the trip");
     await ensureNoOverlap(
       tx,
       input.tripId,
@@ -799,6 +902,7 @@ export async function updateActivity(input: {
       input.activityId,
       input.change,
     );
+    await completeMutation(tx, input.idempotencyKey, updated);
     return updated;
   });
   await invalidateTripCache(input.tripId);
@@ -827,6 +931,9 @@ export async function deleteActivity(input: {
   )
     throw new Error("Choose another activity for linked expenses");
   const result = await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    await bumpItineraryVersion(tx, input.tripId);
     if (linked.length && input.resolution?.mode === "unlink")
       await tx
         .update(expenses)
@@ -837,10 +944,12 @@ export async function deleteActivity(input: {
         .update(expenses)
         .set({ activityId: input.resolution.targetActivityId })
         .where(eq(expenses.activityId, input.activityId));
-    await tx
+    const [archived] = await tx
       .update(activities)
       .set({ archived: true, updatedAt: new Date() })
-      .where(eq(activities.id, input.activityId));
+      .where(and(eq(activities.id, input.activityId), eq(activities.tripId, input.tripId), eq(activities.archived, false)))
+      .returning({ id: activities.id });
+    if (!archived) throw new Error("Activity not found");
     await audit(
       tx,
       input.tripId,
@@ -849,7 +958,9 @@ export async function deleteActivity(input: {
       input.activityId,
       input.resolution || {},
     );
-    return { activityId: input.activityId };
+    const result = { activityId: input.activityId };
+    await completeMutation(tx, input.idempotencyKey, result);
+    return result;
   });
   await invalidateTripCache(input.tripId);
   return result;
@@ -857,8 +968,7 @@ export async function deleteActivity(input: {
 
 export async function restoreActivity(input: { tripId: string; activityId: string; idempotencyKey: string }) {
   const { user } = await member(input.tripId); if (!db) throw new Error("Database is not configured");
-  const existing = await db.query.mutations.findFirst({ where: eq(mutations.idempotencyKey, input.idempotencyKey) }); if (existing) return JSON.parse(existing.result);
-  const result = await db.transaction(async (tx) => { await tx.update(activities).set({ archived: false, updatedAt: new Date() }).where(and(eq(activities.id, input.activityId), eq(activities.tripId, input.tripId))); await audit(tx, input.tripId, user.id, "restored", input.activityId, {}); const payload = { activityId: input.activityId }; await tx.insert(mutations).values({ idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id, result: JSON.stringify(payload) }); return payload; }); await invalidateTripCache(input.tripId); return result;
+  const result = await db.transaction(async (tx) => { const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id }); if (claim.replay !== undefined) return claim.replay; await bumpItineraryVersion(tx, input.tripId); const [restored] = await tx.update(activities).set({ archived: false, updatedAt: new Date() }).where(and(eq(activities.id, input.activityId), eq(activities.tripId, input.tripId), eq(activities.archived, true))).returning({ id: activities.id }); if (!restored) throw new Error("Activity not found"); await audit(tx, input.tripId, user.id, "restored", input.activityId, {}); const payload = { activityId: input.activityId }; await completeMutation(tx, input.idempotencyKey, payload); return payload; }); await invalidateTripCache(input.tripId); return result;
 }
 
 export async function duplicateActivity(input: {
@@ -877,6 +987,9 @@ export async function duplicateActivity(input: {
   });
   if (!current) throw new Error("Activity not found");
   const result = await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    await bumpItineraryVersion(tx, input.tripId);
     await ensureNoOverlap(
       tx,
       input.tripId,
@@ -907,6 +1020,7 @@ export async function duplicateActivity(input: {
     await audit(tx, input.tripId, user.id, "duplicated", copy.id, {
       source: input.activityId,
     });
+    await completeMutation(tx, input.idempotencyKey, copy);
     return copy;
   });
   await invalidateTripCache(input.tripId);
@@ -1016,7 +1130,7 @@ export async function deleteTrip(tripId: string, reason: string) {
 }
 
 type ScheduleSnapshot = {
-  trip: { startDate: string; endDate: string };
+  trip: { startDate: string; endDate: string; itineraryVersion: number };
   days: {
     id: string;
     dayNumber: number;
@@ -1049,7 +1163,7 @@ async function scheduleSnapshot(tripId: string): Promise<ScheduleSnapshot> {
   ]);
   if (!trip) throw new Error("Trip not found");
   return {
-    trip: { startDate: trip.startDate, endDate: trip.endDate },
+    trip: { startDate: trip.startDate, endDate: trip.endDate, itineraryVersion: trip.itineraryVersion },
     days: days.map((day) => ({
       id: day.id,
       dayNumber: day.dayNumber,
@@ -1225,15 +1339,22 @@ export async function applyRestructuringProposal(input: {
   if (!proposal || proposal.status !== "proposed")
     throw new Error("Proposal is no longer available");
   const after = proposal.afterSnapshot as ScheduleSnapshot;
+  if (!after.trip.itineraryVersion && after.trip.itineraryVersion !== 0)
+    throw new Error("This proposal predates itinerary versioning; create a new proposal");
   await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: proposalMutationKey(input.proposalId, "apply"), tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    const [versionedTrip] = await tx
+      .update(trips)
+      .set({ itineraryVersion: sql`${trips.itineraryVersion} + 1`, endDate: after.trip.endDate, updatedAt: new Date() })
+      .where(and(eq(trips.id, input.tripId), eq(trips.itineraryVersion, after.trip.itineraryVersion)))
+      .returning({ itineraryVersion: trips.itineraryVersion });
+    if (!versionedTrip) throw new Error("Proposal is stale; the itinerary changed after it was created");
     const existing = await tx
       .select({ id: itineraryDays.id })
       .from(itineraryDays)
       .where(eq(itineraryDays.tripId, input.tripId));
-    await tx
-      .update(trips)
-      .set({ endDate: after.trip.endDate, updatedAt: new Date() })
-      .where(eq(trips.id, input.tripId));
+    let appliedAfter = after;
     for (const [index, row] of existing.entries())
       await tx
         .update(itineraryDays)
@@ -1241,14 +1362,18 @@ export async function applyRestructuringProposal(input: {
         .where(eq(itineraryDays.id, row.id));
     for (const day of after.days) {
       if (day.id === "new-day")
-        await tx
+        {
+          const [createdDay] = await tx
           .insert(itineraryDays)
           .values({
             tripId: input.tripId,
             dayNumber: day.dayNumber,
             date: day.date,
             location: day.location,
-          });
+          })
+          .returning({ id: itineraryDays.id });
+          appliedAfter = { ...appliedAfter, days: appliedAfter.days.map((candidate) => candidate.id === "new-day" ? { ...candidate, id: createdDay.id } : candidate) };
+        }
       else
         await tx
           .update(itineraryDays)
@@ -1259,7 +1384,12 @@ export async function applyRestructuringProposal(input: {
           })
           .where(eq(itineraryDays.id, day.id));
     }
-    for (const item of after.activities)
+    const before = proposal.beforeSnapshot as ScheduleSnapshot;
+    const changedActivities = after.activities.filter((item) => {
+      const previous = before.activities.find((candidate) => candidate.id === item.id);
+      return !previous || previous.dayId !== item.dayId || previous.startTime !== item.startTime || previous.endTime !== item.endTime || previous.sortOrder !== item.sortOrder || previous.archived !== item.archived;
+    });
+    for (const item of changedActivities)
       await tx
         .update(activities)
         .set({
@@ -1275,7 +1405,7 @@ export async function applyRestructuringProposal(input: {
         );
     await tx
       .update(restructuringProposals)
-      .set({ status: "applied", appliedAt: new Date() })
+      .set({ status: "applied", appliedAt: new Date(), afterSnapshot: appliedAfter })
       .where(eq(restructuringProposals.id, input.proposalId));
     await tx
       .insert(auditEvents)
@@ -1287,6 +1417,9 @@ export async function applyRestructuringProposal(input: {
         entityId: input.proposalId,
         details: JSON.stringify(proposal.diff),
       });
+    const payload = { proposalId: input.proposalId, status: "applied" as const };
+    await completeMutation(tx, proposalMutationKey(input.proposalId, "apply"), payload);
+    return payload;
   });
   await invalidateTripCache(input.tripId);
   return { proposalId: input.proposalId, status: "applied" };
@@ -1307,19 +1440,47 @@ export async function undoRestructuring(input: {
   if (!proposal || proposal.status !== "applied")
     throw new Error("Only an applied restructuring can be undone");
   const before = proposal.beforeSnapshot as ScheduleSnapshot;
+  const after = proposal.afterSnapshot as ScheduleSnapshot;
+  if (!after.trip.itineraryVersion && after.trip.itineraryVersion !== 0)
+    throw new Error("This proposal predates itinerary versioning and cannot be safely undone");
   await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, { idempotencyKey: proposalMutationKey(input.proposalId, "undo"), tripId: input.tripId, actorId: user.id });
+    if (claim.replay !== undefined) return claim.replay;
+    const [currentTrip] = await tx
+      .select({ endDate: trips.endDate, itineraryVersion: trips.itineraryVersion })
+      .from(trips)
+      .where(eq(trips.id, input.tripId))
+      .limit(1);
+    if (!currentTrip || currentTrip.itineraryVersion !== after.trip.itineraryVersion + 1 || currentTrip.endDate !== after.trip.endDate)
+      throw new Error("Cannot undo: the trip changed after this restructuring was applied");
     const current = await tx
-      .select({ id: itineraryDays.id })
+      .select({ id: itineraryDays.id, dayNumber: itineraryDays.dayNumber, date: itineraryDays.date, location: itineraryDays.location })
       .from(itineraryDays)
       .where(eq(itineraryDays.tripId, input.tripId));
+    const expectedDays = new Map(after.days.map((day) => [day.id, day]));
+    if (current.length !== after.days.length || current.some((day) => {
+      const expected = expectedDays.get(day.id);
+      return !expected || day.dayNumber !== expected.dayNumber || day.date !== expected.date || day.location !== expected.location;
+    })) throw new Error("Cannot undo: itinerary days changed after this restructuring was applied");
+    const currentActivities = await tx
+      .select({ id: activities.id, dayId: activities.dayId, startTime: activities.startTime, endTime: activities.endTime, sortOrder: activities.sortOrder, archived: activities.archived })
+      .from(activities)
+      .where(eq(activities.tripId, input.tripId));
+    const expectedActivities = new Map(after.activities.map((item) => [item.id, item]));
+    if (currentActivities.length !== after.activities.length || currentActivities.some((item) => {
+      const expected = expectedActivities.get(item.id);
+      return !expected || item.dayId !== expected.dayId || item.startTime !== expected.startTime || item.endTime !== expected.endTime || item.sortOrder !== expected.sortOrder || item.archived !== expected.archived;
+    })) throw new Error("Cannot undo: activities changed after this restructuring was applied");
+    const [versionedTrip] = await tx
+      .update(trips)
+      .set({ itineraryVersion: sql`${trips.itineraryVersion} + 1`, endDate: before.trip.endDate, updatedAt: new Date() })
+      .where(and(eq(trips.id, input.tripId), eq(trips.itineraryVersion, after.trip.itineraryVersion + 1)))
+      .returning({ itineraryVersion: trips.itineraryVersion });
+    if (!versionedTrip) throw new Error("Cannot undo: the itinerary changed during validation");
     const wanted = new Set(before.days.map((day) => day.id));
     for (const row of current)
       if (!wanted.has(row.id))
         await tx.delete(itineraryDays).where(eq(itineraryDays.id, row.id));
-    await tx
-      .update(trips)
-      .set({ endDate: before.trip.endDate, updatedAt: new Date() })
-      .where(eq(trips.id, input.tripId));
     for (const day of before.days)
       await tx
         .update(itineraryDays)
@@ -1329,6 +1490,15 @@ export async function undoRestructuring(input: {
           location: day.location,
         })
         .where(eq(itineraryDays.id, day.id));
+    const changedActivities = before.activities.filter((item) => {
+      const applied = after.activities.find((candidate) => candidate.id === item.id);
+      return !applied || applied.dayId !== item.dayId || applied.startTime !== item.startTime || applied.endTime !== item.endTime || applied.sortOrder !== item.sortOrder || applied.archived !== item.archived;
+    });
+    for (const item of changedActivities)
+      await tx
+        .update(activities)
+        .set({ dayId: item.dayId, startTime: item.startTime, endTime: item.endTime, sortOrder: item.sortOrder, archived: item.archived, updatedAt: new Date() })
+        .where(and(eq(activities.id, item.id), eq(activities.tripId, input.tripId)));
     await tx
       .update(restructuringProposals)
       .set({ status: "undone", undoneAt: new Date() })
@@ -1343,6 +1513,9 @@ export async function undoRestructuring(input: {
         entityId: input.proposalId,
         details: JSON.stringify({ restored: true }),
       });
+    const payload = { proposalId: input.proposalId, status: "undone" as const };
+    await completeMutation(tx, proposalMutationKey(input.proposalId, "undo"), payload);
+    return payload;
   });
   await invalidateTripCache(input.tripId);
   return { proposalId: input.proposalId, status: "undone" };

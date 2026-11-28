@@ -1,9 +1,11 @@
 import { Redis } from "@upstash/redis";
+import { markCacheHit, markCacheMiss } from "@/lib/observability/itinerary-timing";
 
 const redis =
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
     ? Redis.fromEnv()
     : null;
+const inFlight = new Map<string, Promise<unknown>>();
 
 /**
  * Standardized Redis keys for a trip
@@ -31,11 +33,18 @@ export async function getOrSetCache<T>(
   ttlSeconds: number,
   fetcher: () => Promise<T>
 ): Promise<T> {
-  if (!redis) return fetcher();
+  if (!redis) {
+    markCacheMiss();
+    return fetcher();
+  }
+
+  const pending = inFlight.get(key) as Promise<T> | undefined;
+  if (pending) return pending;
 
   try {
     const cached = await redis.get<T>(key);
     if (cached !== null && cached !== undefined) {
+      markCacheHit();
       return cached;
     }
   } catch (error) {
@@ -43,19 +52,26 @@ export async function getOrSetCache<T>(
     console.warn(`[Cache Warning] Failed to read key "${key}":`, error);
   }
 
-  // Cache miss or Redis read error: fetch from primary source
-  const data = await fetcher();
+  markCacheMiss();
 
-  // Populate cache non-blockingly
-  try {
-    if (data !== null && data !== undefined) {
-      await redis.set(key, data, { ex: ttlSeconds });
+  const build = (async () => {
+    const data = await fetcher();
+    try {
+      if (data !== null && data !== undefined) {
+        const jitteredTtl = Math.max(1, Math.round(ttlSeconds * (0.9 + Math.random() * 0.2)));
+        await redis.set(key, data, { ex: jitteredTtl });
+      }
+    } catch (error) {
+      console.warn(`[Cache Warning] Failed to write key "${key}":`, error);
     }
-  } catch (error) {
-    console.warn(`[Cache Warning] Failed to write key "${key}":`, error);
+    return data;
+  })();
+  inFlight.set(key, build);
+  try {
+    return await build;
+  } finally {
+    inFlight.delete(key);
   }
-
-  return data;
 }
 
 /**

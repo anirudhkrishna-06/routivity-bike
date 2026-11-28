@@ -54,6 +54,7 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
 
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" });
+    navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_USER_DATA" });
     router.push("/sign-in");
   }
 

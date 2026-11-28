@@ -39,6 +39,16 @@ import { motion } from "@/lib/motion";
 import { flushPendingMutations } from "@/lib/queue-sync";
 import { pendingMutationCount } from "@/lib/local-queue";
 
+function readCachedMoney(tripId: string) {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(`routivity-money-${tripId}`);
+    return value ? (JSON.parse(value) as MoneyData) : null;
+  } catch {
+    return null;
+  }
+}
+
 type View = "settle" | "expenses" | "history";
 const labels: Record<string, string> = {
   FOOD: "Food",
@@ -89,7 +99,7 @@ export function MoneySettlementWorkspace({
   tripId: string;
   openExpense?: boolean;
 }) {
-  const [data, setData] = useState<MoneyData | null>(null);
+  const [data, setData] = useState<MoneyData | null>(() => readCachedMoney(tripId));
   const [view, setView] = useState<View>("settle");
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<
@@ -145,10 +155,13 @@ export function MoneySettlementWorkspace({
         throw new Error(body.error || "Unable to load money data.");
       setData(body);
       setError("");
+      window.localStorage.setItem(`routivity-money-${tripId}`, JSON.stringify(body));
     } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Unable to load money data.",
-      );
+      const cached = readCachedMoney(tripId);
+      if (cached) {
+        setData(cached);
+        setError("Showing saved money data. Reconnect to refresh it.");
+      } else setError(reason instanceof Error ? reason.message : "Unable to load money data.");
     }
   }
   useEffect(() => {

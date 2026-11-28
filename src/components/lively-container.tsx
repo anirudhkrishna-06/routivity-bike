@@ -168,9 +168,10 @@ export function LivelyContainer({
   onStayDone,
   readOnly = false,
 }: Props) {
-  const showOvernight = overnight || isStay;
+  // Settled in is a night action, even when the current activity is a stay.
+  const showOvernight = overnight && isStay && state.kind !== "before" && state.kind !== "day-before";
   const isTravel = !showOvernight && state.activity?.type === "TRAVEL";
-  const isBefore = !showOvernight && state.kind === "before";
+  const isBefore = !showOvernight && (state.kind === "before" || state.kind === "day-before");
 
   return (
     <article
@@ -194,39 +195,10 @@ export function LivelyContainer({
       <div className="lively-body">
         <div className="lively-copy">
           <h2>{title}</h2>
-
-          {/* Route Visualization for Travel */}
-          {isTravel && state.activity && (
-            <div className="lively-route-card">
-              <div className="lively-route-point">
-                <span className="lively-dot origin" />
-                <div>
-                  <small>FROM</small>
-                  <strong>{state.activity.origin}</strong>
-                </div>
-              </div>
-
-              <div className="lively-route-track">
-                <div className="lively-route-line-dashed" />
-                {state.activity.distanceKmMilli && (
-                  <span className="lively-distance-pill">
-                    {(state.activity.distanceKmMilli / 1000).toFixed(0)} km
-                  </span>
-                )}
-              </div>
-
-              <div className="lively-route-point right">
-                <span className="lively-dot dest" />
-                <div>
-                  <small>TO</small>
-                  <strong>{state.activity.destination}</strong>
-                </div>
-              </div>
-            </div>
-          )}
+          <p className="lively-message">{description}</p>
 
           {/* Stay Meta Pill */}
-          {showOvernight && stay && (
+          {showOvernight && isStay && stay && (
             <div className="lively-meta-pill">
               <span className="lively-meta-item">
                 <House size={14} /> {stay.location || "Accommodation"}
@@ -236,7 +208,7 @@ export function LivelyContainer({
           )}
 
           {/* Up Next Chip */}
-          {state.nextActivity && (
+          {!showOvernight && state.nextActivity && (
             <div className="lively-next-chip">
               <span>↓ Up next</span>
               <strong>{state.nextActivity.title}</strong>
@@ -346,7 +318,7 @@ export function LivelyContainer({
           </button>
         )}
 
-        {isStay && stay && (
+          {isStay && overnight && stay && (
           <button
             className="lively-primary-action lively-stay-action"
             disabled={mutation === stay.id || stay.status === "done"}

@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import { getMoneyOverview } from "@/app/actions/money";
-import { listTripActivities } from "@/app/actions/trips";
+import { listTripActivities, requireTripMember } from "@/app/actions/trips";
 import { db } from "@/lib/db";
 import { trips } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { getOrSetCache } from "@/lib/cache";
+import { withItineraryTiming } from "@/lib/observability/itinerary-timing";
 
 export async function GET(_: Request, { params }: { params: Promise<{ tripId: string }> }) {
-  try {
+  return withItineraryTiming(async () => {
+    try {
     const { tripId } = await params;
     if (!db) throw new Error("Database is not configured");
+    await requireTripMember(tripId);
     const database = db;
 
     const payload = await getOrSetCache(`trip:${tripId}:dashboard`, 300, async () => {
@@ -25,7 +28,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ tripId: st
     });
 
     return NextResponse.json(payload);
-  } catch (error) {
+    } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load dashboard." }, { status: 400 });
-  }
+    }
+  });
 }

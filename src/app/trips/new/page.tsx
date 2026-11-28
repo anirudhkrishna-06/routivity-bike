@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,15 @@ import {
 } from "lucide-react";
 import { parseTripCsv, type ImportPreview } from "@/lib/csv";
 import { AI_PROMPT_TEMPLATE } from "@/lib/ai-prompt";
+import { BikeLoader } from "@/components/bike-loader";
+
+const IMPORT_MESSAGES = ["Your trip is cooking…", "Reading every road, stay, and story…", "That itinerary is looking good…", "Finding the shape of your adventure…", "Some beautifully funny rides in this one…", "Lining up the days and destinations…", "Almost ready to put the journey on the map…"];
+
+function ImportCookingLoader() {
+  const [message, setMessage] = useState(IMPORT_MESSAGES[0]);
+  useEffect(() => { let index = 0; const timer = window.setInterval(() => { index = (index + 1) % IMPORT_MESSAGES.length; setMessage(IMPORT_MESSAGES[index]); }, 2200); return () => window.clearInterval(timer); }, []);
+  return <section className="create-success import-cooking-loader" aria-live="polite"><BikeLoader /><h2 key={message}>{message}</h2><p>Saving your trip, members, budget, and itinerary together.</p></section>;
+}
 
 export default function NewTripPage() {
   const router = useRouter();
@@ -56,7 +65,10 @@ export default function NewTripPage() {
     }
     setPending(true);
     setError("");
-    const response = await fetch("/api/trips/import", {
+    setStep(4);
+    let response: Response;
+    try {
+      response = await fetch("/api/trips/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -108,11 +120,31 @@ export default function NewTripPage() {
             : preview.trip!.start_date,
         })),
       }),
-    });
-    const body = (await response.json()) as { tripId?: string; error?: string };
+      });
+    } catch (caught) {
+      setPending(false);
+      setStep(3);
+      setError(caught instanceof Error ? caught.message : "Import failed. Check your connection and try again.");
+      return;
+    }
+    let body: { tripId?: string; error?: string };
+    try {
+      body = (await response.json()) as { tripId?: string; error?: string };
+    } catch {
+      setPending(false);
+      setStep(3);
+      setError("Import returned an unreadable response. Nothing was saved.");
+      return;
+    }
     setPending(false);
     if (!response.ok) {
+      setStep(3);
       setError(body.error || "Import failed. Nothing was saved.");
+      return;
+    }
+    if (!body.tripId) {
+      setStep(3);
+      setError("Import completed without a trip ID. Please try again.");
       return;
     }
     setStep(4);
@@ -323,13 +355,7 @@ export default function NewTripPage() {
             </form>
           </section>
         )}
-        {step === 4 && (
-          <section className="create-success">
-            <Check size={38} />
-            <h2>Trip created</h2>
-            <p>Opening your itinerary…</p>
-          </section>
-        )}
+        {step === 4 && <ImportCookingLoader />}
       </div>
     </main>
   );

@@ -113,6 +113,33 @@ async function idempotentResult(input: { idempotencyKey: string }) {
     : null;
 }
 
+async function claimMutation(
+  tx: Tx,
+  input: { idempotencyKey: string; tripId: string; actorId: string },
+) {
+  const [claimed] = await tx
+    .insert(mutations)
+    .values({ ...input, result: "__pending__" })
+    .onConflictDoNothing({ target: mutations.idempotencyKey })
+    .returning({ id: mutations.id });
+  if (claimed) return undefined;
+  const [existing] = await tx
+    .select({ result: mutations.result })
+    .from(mutations)
+    .where(eq(mutations.idempotencyKey, input.idempotencyKey))
+    .limit(1);
+  if (!existing || existing.result === "__pending__")
+    throw new Error("Unable to resolve idempotency key");
+  return JSON.parse(existing.result) as Record<string, string>;
+}
+
+async function completeMutation(tx: Tx, idempotencyKey: string, result: unknown) {
+  await tx
+    .update(mutations)
+    .set({ result: JSON.stringify(result) })
+    .where(eq(mutations.idempotencyKey, idempotencyKey));
+}
+
 export async function createExpense(input: ExpenseInput) {
   const { user } = await requireMember(input.tripId);
   positiveInteger(input.amountPaise, "Amount");
@@ -854,6 +881,8 @@ export async function startSettlementRound(input: {
       "Integrity check failed: balances do not reconcile to zero",
     );
   const result = await db!.transaction(async (tx) => {
+    const replay = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (replay) return replay;
     const [round] = await tx
       .insert(settlementRounds)
       .values({ tripId: input.tripId, snapshot: balances, startedBy: user.id })
@@ -867,12 +896,7 @@ export async function startSettlementRound(input: {
       tx,
     );
     const payload = { roundId: round.id };
-    await tx.insert(mutations).values({
-      idempotencyKey: input.idempotencyKey,
-      tripId: input.tripId,
-      actorId: user.id,
-      result: JSON.stringify(payload),
-    });
+    await completeMutation(tx, input.idempotencyKey, payload);
     return payload;
   });
   return result;
@@ -894,6 +918,8 @@ export async function recordSettlementTransfer(input: {
   if (replay) return replay;
   await assertParticipants(input.tripId, [input.senderId, input.receiverId]);
   const result = await db!.transaction(async (tx) => {
+    const replay = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (replay) return replay;
     const [round] = await tx
       .select()
       .from(settlementRounds)
@@ -958,12 +984,7 @@ export async function recordSettlementTransfer(input: {
       tx,
     );
     const payload = { transferId: transfer.id };
-    await tx.insert(mutations).values({
-      idempotencyKey: input.idempotencyKey,
-      tripId: input.tripId,
-      actorId: user.id,
-      result: JSON.stringify(payload),
-    });
+    await completeMutation(tx, input.idempotencyKey, payload);
     return payload;
   });
   return result;
@@ -985,6 +1006,8 @@ export async function settleSettlementTransfer(input: {
   if (replay) return replay;
   await assertParticipants(input.tripId, [input.senderId, input.receiverId]);
   const result = await db!.transaction(async (tx) => {
+    const replay = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (replay) return replay;
     const [round] = await tx
       .select()
       .from(settlementRounds)
@@ -1052,12 +1075,7 @@ export async function settleSettlementTransfer(input: {
       tx,
     );
     const payload = { transferId: transfer.id };
-    await tx.insert(mutations).values({
-      idempotencyKey: input.idempotencyKey,
-      tripId: input.tripId,
-      actorId: user.id,
-      result: JSON.stringify(payload),
-    });
+    await completeMutation(tx, input.idempotencyKey, payload);
     return payload;
   });
   return result;
@@ -1072,6 +1090,8 @@ export async function settlePendingSettlementTransfer(input: {
   const replay = await idempotentResult(input);
   if (replay) return replay;
   const result = await db!.transaction(async (tx) => {
+    const replay = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (replay) return replay;
     const [transfer] = await tx
       .update(settlementTransfers)
       .set({
@@ -1098,12 +1118,7 @@ export async function settlePendingSettlementTransfer(input: {
       tx,
     );
     const payload = { transferId: transfer.id };
-    await tx.insert(mutations).values({
-      idempotencyKey: input.idempotencyKey,
-      tripId: input.tripId,
-      actorId: user.id,
-      result: JSON.stringify(payload),
-    });
+    await completeMutation(tx, input.idempotencyKey, payload);
     return payload;
   });
   return result;
@@ -1155,6 +1170,8 @@ export async function reverseSettlementTransfer(input: {
   const replay = await idempotentResult(input);
   if (replay) return replay;
   const result = await db!.transaction(async (tx) => {
+    const claimedReplay = await claimMutation(tx, { idempotencyKey: input.idempotencyKey, tripId: input.tripId, actorId: user.id });
+    if (claimedReplay) return claimedReplay;
     const [transfer] = await tx
       .update(settlementTransfers)
       .set({ status: "reversed", reversalReason: input.reason?.trim() || null })
@@ -1176,12 +1193,7 @@ export async function reverseSettlementTransfer(input: {
       tx,
     );
     const payload = { transferId: transfer.id };
-    await tx.insert(mutations).values({
-      idempotencyKey: input.idempotencyKey,
-      tripId: input.tripId,
-      actorId: user.id,
-      result: JSON.stringify(payload),
-    });
+    await completeMutation(tx, input.idempotencyKey, payload);
     return payload;
   });
   return result;

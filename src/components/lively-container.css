@@ -11,6 +11,7 @@
   color: #162b22;
   box-shadow: 0 18px 40px rgba(22, 43, 34, 0.12);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+  container: lively-card / inline-size;
 }
 
 /* State Themes */
@@ -86,6 +87,8 @@
   margin: 0 0 8px;
   letter-spacing: -0.01em;
 }
+.lively-message{margin:0 0 14px;max-width:430px;color:#5f6d63;font-size:13px;line-height:1.55;overflow-wrap:anywhere}.night .lively-message{color:#b7c3bb}.read-only .lively-message{max-width:390px}
+.lively-body,.lively-copy{min-width:0;width:100%}.lively-copy h2{max-width:100%;overflow-wrap:anywhere;word-break:break-word}.lively-route-card{width:100%;max-width:100%;min-width:0;overflow:hidden}.lively-route-point{flex:1 1 0;width:0;min-width:0}.lively-route-point.right{justify-content:flex-end}.lively-route-point div{width:0;flex:1 1 auto;overflow:hidden}.lively-route-track{flex:0 1 48px;width:48px;min-width:24px}
 
 .lively-copy p {
   font-size: 13.5px;
@@ -589,6 +592,51 @@
   z-index: 6;
 }
 
+/* Defensive sizing: live copy must remain inside the card at every width. */
+.lively-container,
+.lively-container .lively-header,
+.lively-container .lively-body,
+.lively-container .lively-copy,
+.lively-container .lively-actions {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.lively-copy h2 {
+  font-size: clamp(25px, 7.6vw, 32px);
+  line-height: 1.06;
+  display: block;
+  width: calc(100% - 8px);
+  min-width: 0;
+  max-width: calc(100% - 8px);
+  padding-inline-end: 4px;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.lively-route-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(24px, .42fr) minmax(0, 1fr);
+  align-items: center;
+  width: calc(100% - 8px);
+  max-width: calc(100% - 8px);
+  min-width: 0;
+}
+.lively-route-point,
+.lively-route-point.right {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.lively-route-point.right { flex-direction: row; text-align: left; justify-content: flex-end; }
+.lively-route-point div { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.lively-route-point strong { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lively-route-track { width: 100%; min-width: 0; }
+.lively-actions { overflow: hidden; }
+.lively-primary-action { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.lively-primary-action span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .lively-prep-backdrop {
   position: absolute;
   left: 0;
@@ -720,4 +768,32 @@
 @keyframes prepTwinkle {
   0% { opacity: 0.2; transform: scale(0.8); }
   100% { opacity: 0.9; transform: scale(1.3); }
+}
+
+/* Scale the composition against the card, not the viewport. */
+@container lively-card (max-width: 520px) {
+  .lively-container { padding: 18px 16px; gap: 12px; }
+  .lively-copy h2 { font-size: clamp(22px, 7.2cqi, 27px); line-height: 1.08; }
+  .lively-message { font-size: 12px; line-height: 1.45; }
+  .lively-header { gap: 8px; }
+  .lively-badge { padding: 4px 9px; font-size: 6.5px; }
+  .lively-timer { font-size: 10px; }
+  .lively-route-card { gap: 6px; margin-top: 12px; padding: 9px 11px; border-radius: 15px; }
+  .lively-route-point { gap: 6px; }
+  .lively-route-point small { font-size: 8px; }
+  .lively-route-point strong { font-size: 11px; }
+  .lively-route-track { min-width: 18px; }
+  .lively-primary-action { padding: 11px 16px; font-size: 12px; }
+}
+
+@container lively-card (max-width: 380px) {
+  .lively-container { padding: 16px 14px; gap: 10px; }
+  .lively-copy h2 { font-size: 21px; line-height: 1.08; }
+  .lively-message { font-size: 11px; }
+  .lively-route-card { grid-template-columns: minmax(0, 1fr) minmax(18px, .3fr) minmax(0, 1fr); gap: 4px; padding-inline: 9px; }
+  .lively-route-point strong { font-size: 10px; }
+  .lively-route-point small { font-size: 7px; letter-spacing: .5px; }
+  .lively-actions { gap: 7px; padding-top: 76px; }
+  .lively-map-pin { width: 38px; height: 38px; }
+  .lively-primary-action { padding: 10px 12px; font-size: 11px; }
 }

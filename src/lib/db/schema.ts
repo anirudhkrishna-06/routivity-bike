@@ -13,6 +13,7 @@ import {
   jsonb,
   doublePrecision,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const memberStatus = pgEnum("member_status", ["active", "inactive"]);
 export const memberRole = pgEnum("member_role", ["owner", "member"]);
@@ -80,6 +81,7 @@ export const trips = pgTable("trips", {
   timezone: varchar("timezone", { length: 80 })
     .default("Asia/Kolkata")
     .notNull(),
+  itineraryVersion: integer("itinerary_version").default(0).notNull(),
   createdBy: uuid("created_by")
     .references(() => users.id)
     .notNull(),
@@ -216,6 +218,12 @@ export const activities = pgTable(
       table.tripId,
       table.dayId,
     ),
+    tripSortActiveIndex: index("activities_trip_sort_active_idx")
+      .on(table.tripId, table.sortOrder)
+      .where(sql`${table.archived} = false`),
+    dayTimeActiveIndex: index("activities_day_time_active_idx")
+      .on(table.dayId, table.startTime, table.endTime)
+      .where(sql`${table.archived} = false`),
   }),
 );
 
@@ -265,6 +273,10 @@ export const expenses = pgTable(
     dateIdx: index("expenses_trip_date_idx").on(
       table.tripId,
       table.expenseDate,
+    ),
+    tripActivityIdx: index("expenses_trip_activity_idx").on(
+      table.tripId,
+      table.activityId,
     ),
   }),
 );

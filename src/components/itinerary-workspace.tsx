@@ -277,6 +277,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   const [closing, setClosing] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string>();
   const cacheKey = `routivity-itinerary-${tripId}`;
+  const etagRef = useRef<string | undefined>(undefined);
   const day = days.find((item) => item.dayNumber === selectedDay) || days[0];
   const items = useMemo(
     () =>
@@ -313,7 +314,12 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
     try {
       const response = await fetch(`/api/trips/${tripId}/activities`, {
         cache: "no-store",
+        headers: etagRef.current ? { "If-None-Match": etagRef.current } : undefined,
       });
+      if (response.status === 304) {
+        setReady(true);
+        return;
+      }
       const body = (await response.json()) as {
         activities?: Activity[];
         days?: ItineraryDay[];
@@ -321,6 +327,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
       };
       if (!response.ok)
         throw new Error(body.error || "Couldn't load your itinerary.");
+      etagRef.current = response.headers.get("ETag") || etagRef.current;
       setActivities(body.activities || []);
       setDays(body.days || []);
       if (!preserveSelectedDay) {
@@ -336,6 +343,11 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
           days: body.days || [],
         }),
       );
+      if ("BroadcastChannel" in window) {
+        const channel = new BroadcastChannel(`routivity-itinerary-${tripId}`);
+        channel.postMessage({ activities: body.activities || [], days: body.days || [], etag: etagRef.current });
+        channel.close();
+      }
     } catch (caught) {
       const cached = window.localStorage.getItem(cacheKey);
       if (cached) {
@@ -362,6 +374,32 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   useEffect(() => {
     void load();
   }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    const timer = window.setInterval(refresh, 20000 + Math.round(Math.random() * 6000));
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return;
+    const channel = new BroadcastChannel(`routivity-itinerary-${tripId}`);
+    channel.onmessage = (event) => {
+      const value = event.data as { activities?: Activity[]; days?: ItineraryDay[]; etag?: string };
+      if (!value.activities || !value.days) return;
+      setActivities(value.activities);
+      setDays(value.days);
+      if (value.etag) etagRef.current = value.etag;
+      setReady(true);
+    };
+    return () => channel.close();
+  }, [tripId]);
   useEffect(() => { const update = () => setOnline(navigator.onLine); update(); window.addEventListener("online", update); window.addEventListener("offline", update); return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); }; }, []);
   useEffect(() => { if (!panel) return; const previous = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = previous; }; }, [panel]);
   useEffect(() => {

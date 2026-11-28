@@ -34,6 +34,7 @@ export const csvSchema = [
   "planned_amount",
   "applicable_to",
   "day_number",
+  "activity_id",
   "date",
   "activity_type",
   "title",
@@ -113,6 +114,7 @@ export function parseTripCsv(csv: string): ImportPreview {
             : String(value),
       ]),
     );
+    normalized.record_type = normalized.record_type?.toUpperCase() || "";
     if (normalized.record_type === "ACTIVITY") {
       const typeAliases: Record<string, string> = {
         RIDE: "TRAVEL",

@@ -15,7 +15,7 @@ export function TripWatchPage({ shareToken }: { shareToken: string }) {
   const [access, setAccess] = useState<"checking" | "required" | "ready" | "unavailable">("checking");
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => { const response = await fetch(`/api/trip-watch/${shareToken}`, { cache: "no-store" }); if (response.status === 401) { setAccess("required"); return; } if (!response.ok) { setAccess("unavailable"); return; } setPayload(await response.json() as Payload); setAccess("ready"); }, [shareToken]);
-  useEffect(() => { void load(); const timer = setInterval(() => void load(), 120000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => { void load(); const refresh = () => { if (document.visibilityState === "visible") void load(); }; const timer = setInterval(refresh, 20000 + Math.round(Math.random() * 6000)); document.addEventListener("visibilitychange", refresh); window.addEventListener("focus", refresh); return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); }; }, [load]);
   async function refresh() { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } }
   if (access === "checking") return <main className="trip-watch-loading"><span />Preparing the private journey view…</main>;
   if (access === "required") return <ParentAccessScreen shareToken={shareToken} onAccess={() => void load()} />;

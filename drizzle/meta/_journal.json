@@ -85,6 +85,13 @@
       "when": 1795859293461,
       "tag": "0011_omniscient_captain_britain",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795863000000,
+      "tag": "0012_itinerary_measurement_indexes",
+      "breakpoints": true
     }
   ]
 }

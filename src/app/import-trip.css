@@ -395,6 +395,7 @@
   color: #778178;
   font-size: 12px;
 }
+.import-cooking-loader{min-height:330px;align-content:center;justify-items:center;text-align:center}.import-cooking-loader .bike-loader{width:170px;height:120px;margin:auto}.import-cooking-loader h2{min-height:32px;margin:0;font-size:22px;animation:import-message-in .45s ease both}.import-cooking-loader p{max-width:300px;line-height:1.5}@keyframes import-message-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media (max-width: 520px) {
   .create-stepper b {
     font-size: 10px;
