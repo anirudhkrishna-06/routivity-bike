@@ -16,7 +16,8 @@ import { TripNowDashboard } from "./trip-now-dashboard";
 import { LoadingScreen } from "./loading-screen";
 import { ExpenseModal } from "./expense-modal";
 import { preloadBikeLoader } from "./bike-loader";
-type Trip = { id: string; name: string; startDate: string; endDate: string; currency: string; timezone: string; members: number; distanceKm: number };
+import { GreenMountainFar, GreenMountainNear } from "./lively-container";
+type Trip = { id: string; name: string; startDate: string; endDate: string; currency: string; timezone: string; members: number; distanceKm: number | null };
 type Props = { user: { name: string; email: string }; trips: Trip[]; initialTripId?: string; initialView?: "Analytics" };
 const SchedulingPanel = ItineraryTools;
 const tabs = [{ label: "Itinerary", icon: CalendarDays }, { label: "Budget", icon: WalletCards }, { label: "Settlements", icon: CircleDollarSign }, { label: "Analytics", icon: BarChart3 }];
@@ -187,26 +188,316 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
                 {trips.map((trip) => {
                   const status = tripStatus(trip);
                   return (
-                    <article className="trip-hub-card hub-entrance" key={trip.id}>
-                      <svg className="trip-card-watermark" viewBox="0 0 150 110" aria-hidden="true"><path d="M-12 71c33-42 68-31 84-6s32 30 78-12" /><path d="M-8 89c35-42 64-26 81-2s36 27 80-11" /></svg>
-                      <div className="trip-card-line">
-                        <span className={`trip-status ${status.toLowerCase()}`}><b />{status}</span>
-                      </div>
-                      <div className="trip-card-heading">
-                        <h2>{trip.name}</h2>
-                        <div className="trip-card-dates" aria-label={`From ${date(trip.startDate)} to ${date(trip.endDate)}`}>
-                          {[{ label: "Start", value: trip.startDate }, { label: "End", value: trip.endDate }].map(({ label, value }) => { const parts = dateParts(value); return <div key={label} className="trip-date-block"><span>{label}</span><strong>{parts.day}</strong><em>{parts.month}</em><small>{parts.year}</small></div>; })}
+                    <article
+                      className="trip-hub-card hub-entrance"
+                      key={trip.id}
+                      style={{
+                        position: "relative",
+                        overflow: "hidden",
+                        background: "linear-gradient(180deg, #ffffff 0%, #f7f9f7 100%)",
+                      }}
+                    >
+                      {/* Animated Mountain & Road Background Layer */}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          zIndex: 0,
+                          pointerEvents: "none",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <style>{`
+                          .lively-ridge-svg {
+                            width: 100%;
+                            height: 100%;
+                            display: block;
+                          }
+                          @keyframes mountainDriftSlow {
+                            0% { transform: translateX(0); }
+                            100% { transform: translateX(-50%); }
+                          }
+                          @keyframes mountainDriftFast {
+                            0% { transform: translateX(0); }
+                            100% { transform: translateX(-50%); }
+                          }
+                          @keyframes roadDashFlow {
+                            0% { stroke-dashoffset: 48; }
+                            100% { stroke-dashoffset: 0; }
+                          }
+                        `}</style>
+
+                        {/* Far Mountain Ridge */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: "12%",
+                            left: 0,
+                            width: "200%",
+                            height: "52%",
+                            display: "flex",
+                            color: "rgba(8, 81, 17, 0.58)",
+                            animation: "mountainDriftSlow 28s linear infinite",
+                          }}
+                        >
+                          <div style={{ width: "50%", height: "100%", flexShrink: 0 }}>
+                            <GreenMountainFar />
+                          </div>
+                          <div style={{ width: "50%", height: "100%", flexShrink: 0 }}>
+                            <GreenMountainFar />
+                          </div>
                         </div>
+
+                        {/* Near Mountain Ridge */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: "6%",
+                            left: 0,
+                            width: "200%",
+                            height: "42%",
+                            display: "flex",
+                            color: "rgba(5, 56, 18, 0.43)",
+                            animation: "mountainDriftFast 18s linear infinite",
+                          }}
+                        >
+                          <div style={{ width: "50%", height: "100%", flexShrink: 0 }}>
+                            <GreenMountainNear />
+                          </div>
+                          <div style={{ width: "50%", height: "100%", flexShrink: 0 }}>
+                            <GreenMountainNear />
+                          </div>
+                        </div>
+
+                        {/* Winding Animated Road */}
+                        <svg
+                          viewBox="0 0 400 120"
+                          preserveAspectRatio="none"
+                          style={{
+                            position: "absolute",
+                            bottom: 0,
+                            left: 0,
+                            width: "100%",
+                            height: "34%",
+                            display: "block",
+                          }}
+                        >
+                          <path
+                            d="M-20,115 C90,112 135,78 210,82 C285,86 320,104 420,96"
+                            fill="none"
+                            stroke="rgb(4, 5, 7)"
+                            strokeWidth="18"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M-20,115 C90,112 135,78 210,82 C285,86 320,104 420,96"
+                            fill="none"
+                            stroke="rgba(255, 255, 255, 0.9)"
+                            strokeWidth="2.4"
+                            strokeDasharray="10 14"
+                            strokeLinecap="round"
+                            style={{
+                              animation: "roadDashFlow 1.4s linear infinite",
+                            }}
+                          />
+                        </svg>
+
+                        {/* Contrast Wash Overlay */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            background:
+                              "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.45) 55%, rgba(255,255,255,0.35) 100%)",
+                          }}
+                        />
                       </div>
-                      <div className="trip-card-meta"><span><UserRound size={14} /> {trip.members} {trip.members === 1 ? "member" : "members"}</span></div>
-                      <div className="trip-card-stats" aria-label="Trip summary">
-                        <span><b><AnimatedMetric value={tripDays(trip.startDate, trip.endDate)} /></b> Days</span><i>|</i><span><b><AnimatedMetric value={Math.max(0, tripDays(trip.startDate, trip.endDate) - 1)} /></b> Nights</span><i>|</i><span><b><AnimatedMetric value={trip.distanceKm} /></b> Kms</span>
-                      </div>
-                      <div className="trip-card-footer">
-                      <span className="trip-card-route"><CalendarDays size={14} /> Full route overview</span>
-                      <button className="open-trip" onClick={() => selectTrip(trip.id)}>
-                        Open<span>↗</span>
-                      </button>
+
+                      {/* Foreground Card Content */}
+                      <div style={{ position: "relative", zIndex: 1 }}>
+                        <div className="trip-card-line">
+                          <span className={`trip-status ${status.toLowerCase()}`}>
+                            <b />
+                            {status}
+                          </span>
+                        </div>
+
+                        {/* Fluid Heading & Dates Row */}
+                        <div
+                          className="trip-card-heading"
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "clamp(8px, 3vw, 16px)",
+                            marginTop: "12px",
+                            marginBottom: "clamp(14px, 4vw, 20px)",
+                          }}
+                        >
+                          <h2
+                            style={{
+                              margin: 0,
+                              fontFamily: "'Inter', 'Helvetica Neue', Arial, sans-serif",
+                              fontSize: "clamp(1.15rem, 4.5vw, 1.65rem)",
+                              fontWeight: 700,
+                              textTransform: "uppercase",
+                              letterSpacing: "-0.02em",
+                              lineHeight: 1.08,
+                              color: "#11161d",
+                              flex: "1 1 auto",
+                              minWidth: 0,
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {trip.name}
+                          </h2>
+
+                          <div
+                            className="trip-card-dates"
+                            aria-label={`From ${date(trip.startDate)} to ${date(trip.endDate)}`}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "clamp(10px, 3vw, 18px)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {[
+                              { label: "Start", value: trip.startDate },
+                              { label: "End", value: trip.endDate },
+                            ].map(({ label, value }) => {
+                              const parts = dateParts(value);
+                              return (
+                                <div
+                                  key={label}
+                                  className="trip-date-block"
+                                  style={{
+                                    display: "grid",
+                                    gridTemplateColumns: "auto auto",
+                                    columnGap: "clamp(3px, 1vw, 5px)",
+                                    alignItems: "center",
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      gridColumn: "1 / -1",
+                                      textAlign: "center",
+                                      fontSize: "clamp(0.72rem, 2.5vw, 0.85rem)",
+                                      color: "#222",
+                                      marginBottom: "2px",
+                                    }}
+                                  >
+                                    {label}
+                                  </span>
+
+                                  <strong
+                                    style={{
+                                      gridRow: "span 2",
+                                      fontSize: "clamp(1.45rem, 5.5vw, 2.1rem)",
+                                      fontWeight: 400,
+                                      lineHeight: 0.95,
+                                      color: "#111",
+                                    }}
+                                  >
+                                    {parts.day}
+                                  </strong>
+
+                                  <em
+                                    style={{
+                                      fontStyle: "normal",
+                                      fontSize: "clamp(0.7rem, 2.4vw, 0.85rem)",
+                                      fontWeight: 500,
+                                      lineHeight: 1.1,
+                                      color: "#ff5a4f",
+                                      alignSelf: "end",
+                                    }}
+                                  >
+                                    {parts.month}
+                                  </em>
+
+                                  <small
+                                    style={{
+                                      fontSize: "clamp(0.7rem, 2.4vw, 0.85rem)",
+                                      lineHeight: 1.1,
+                                      color: "#1e3a5f",
+                                      alignSelf: "start",
+                                    }}
+                                  >
+                                    {parts.year}
+                                  </small>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Centered Members */}
+                        <div
+                          className="trip-card-meta"
+                          style={{
+                            display: "flex",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            marginBottom: "8px",
+                            fontSize: "clamp(0.85rem, 3vw, 0.95rem)",
+                            color: "#1a202c",
+                            fontWeight: 500,
+                          }}
+                        >
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <UserRound size={14} /> {trip.members}{" "}
+                            {trip.members === 1 ? "member" : "members"}
+                          </span>
+                        </div>
+
+                        {/* Fluid Centered Stats Row */}
+                        <div
+                          className="trip-card-stats"
+                          aria-label="Trip summary"
+                          style={{
+                            display: "flex",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            gap: "clamp(8px, 2.5vw, 12px)",
+                            fontSize: "clamp(0.92rem, 3.4vw, 1.1rem)",
+                            fontWeight: 700,
+                            color: "#162436",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <span>
+                            <b style={{ color: "#ff5a4f" }}>
+                              <AnimatedMetric value={tripDays(trip.startDate, trip.endDate) ?? 0} />
+                            </b>{" "}
+                            Days
+                          </span>
+                          <i style={{ fontStyle: "normal", color: "#162436" }}>|</i>
+                          <span>
+                            <b style={{ color: "#ff5a4f" }}>
+                              <AnimatedMetric
+                                value={Math.max(0, (tripDays(trip.startDate, trip.endDate) ?? 0) - 1)}
+                              />
+                            </b>{" "}
+                            Nights
+                          </span>
+                          <i style={{ fontStyle: "normal", color: "#162436" }}>|</i>
+                          <span>
+                            <b style={{ color: "#ff5a4f" }}>
+                              <AnimatedMetric value={trip.distanceKm ?? 0} />
+                            </b>{" "}
+                            Kms
+                          </span>
+                        </div>
+
+                        <div className="trip-card-footer">
+                          <span className="trip-card-route">
+                            <CalendarDays size={14} /> Full route overview
+                          </span>
+                          <button className="open-trip" onClick={() => selectTrip(trip.id)}>
+                            Open<span>↗</span>
+                          </button>
+                        </div>
                       </div>
                     </article>
                   );

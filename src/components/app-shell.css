@@ -674,7 +674,7 @@
   min-height: 260px;
   padding: 22px 20px 18px;
   border: 0;
-  border-radius: 28px;
+  border-radius: 48px;
   background: #fffefa;
   box-shadow: 0 16px 34px #19231d10;
 }
@@ -821,7 +821,7 @@
 .trip-hub-card {
   background: #fffefa;
   border: 1px solid #e6e9e1;
-  border-radius: 20px;
+  border-radius: 10px;
   padding: 18px;
   min-height: 190px;
   cursor: pointer;
@@ -880,8 +880,8 @@
 
 .open-trip {
   border: 0;
-  background: transparent;
-  color: #285f48;
+  background: '#fff';
+  color: #000000;
   padding: 0;
   margin-top: 20px;
   font-size: 12px;

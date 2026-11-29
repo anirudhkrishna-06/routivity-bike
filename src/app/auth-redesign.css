@@ -118,10 +118,11 @@
   position: relative;
   width: 100%;
   max-width: 440px;
-  min-height: 590px;
+  height: min(690px, calc(100dvh - 96px));
+  min-height: 0;
   background-color: var(--rtv-paper);
   border: 1px solid var(--rtv-border);
-  border-radius: 28px;
+  border-radius: 42px;
   box-shadow:
     0 20px 48px -14px rgba(25, 35, 29, 0.11),
     0 2px 8px rgba(25, 35, 29, 0.04);
@@ -204,6 +205,9 @@
 .rtv-card-body {
   position: relative;
   z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   padding: 16px 20px 22px;
 }
 
@@ -471,9 +475,9 @@
   min-height: 48px;
   padding: 12px 18px;
   border: none;
-  border-radius: 14px;
-  background-color: var(--rtv-green);
-  color: #fffefa;
+  border-radius: 42px;
+  background-color: #000;
+  color: #fff;
   font-family: var(--font-display, "Space Grotesk", sans-serif);
   font-size: 15px;
   font-weight: 700;
@@ -483,7 +487,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 8px 20px -6px rgba(40, 95, 72, 0.42);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.35);
   transition:
     background-color 0.18s ease,
     transform 0.12s ease,
@@ -491,8 +495,8 @@
 }
 
 .rtv-btn-primary:hover:not(:disabled) {
-  background-color: var(--rtv-green-hover);
-  box-shadow: 0 10px 24px -6px rgba(40, 95, 72, 0.5);
+  background-color: #1c1c1c;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.45);
   transform: translateY(-1px);
 }
 
@@ -514,13 +518,14 @@
 
 /* Warm Accent CTA variant for Sign Up / Discovery */
 .rtv-btn-primary--warm {
-  background-color: var(--rtv-orange);
-  box-shadow: 0 8px 20px -6px rgba(232, 121, 74, 0.44);
+  background-color: #000;
+  color: #fff;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.35);
 }
 
 .rtv-btn-primary--warm:hover:not(:disabled) {
-  background-color: var(--rtv-orange-hover);
-  box-shadow: 0 10px 24px -6px rgba(232, 121, 74, 0.52);
+  background-color: #1c1c1c;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.45);
 }
 
 /* Mode Switch Prompts */
@@ -535,18 +540,20 @@
 }
 
 .rtv-mode-switch-btn {
-  background: none;
+  background: #000;
   border: none;
-  padding: 2px 4px;
+  padding: 8px 12px;
   font: inherit;
   font-weight: 700;
-  color: var(--rtv-orange);
+  color: #fff;
   cursor: pointer;
+  border-radius: 42px;
   transition: color 0.15s ease;
 }
 
 .rtv-mode-switch-btn:hover {
-  color: var(--rtv-green);
+  color: #fff;
+  background: #1c1c1c;
   text-decoration: underline;
 }
 
@@ -566,6 +573,10 @@
   justify-content: space-between;
   padding: 12px 20px 18px;
   border-top: 1px solid rgba(230, 233, 225, 0.65);
+}
+
+.rtv-card-stepbar--dots-only {
+  justify-content: center;
 }
 
 @media (min-width: 380px) {
@@ -608,27 +619,28 @@
 }
 
 .rtv-step-next {
-  background: none;
+  background: #000;
   border: none;
-  padding: 4px 6px;
+  padding: 10px 16px;
   font-family: var(--font-display, "Space Grotesk", sans-serif);
   font-size: 13px;
   font-weight: 700;
-  color: var(--rtv-green);
+  color: #fff;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border-radius: 8px;
+  border-radius: 42px;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .rtv-step-next:hover {
-  background-color: var(--rtv-green-soft);
+  background-color: #1c1c1c;
+  color: #fff;
 }
 
 .rtv-step-next:focus-visible {
-  outline: 2px solid var(--rtv-green);
+  outline: 2px solid #000;
   outline-offset: 2px;
 }
 
@@ -681,8 +693,60 @@
 }
 
 @media (max-width: 879px) {
+  .rtv-auth-shell {
+    justify-content: flex-start;
+    padding: 10px 16px 12px;
+  }
+
+  .rtv-auth-topbar {
+    flex: 0 0 auto;
+    padding-bottom: 10px;
+  }
+
+  .rtv-auth-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .rtv-auth-card {
+    height: 100%;
+  }
+
   .rtv-desktop-editorial {
     display: none;
+  }
+}
+
+@media (max-height: 700px) {
+  .rtv-auth-stage,
+  .rtv-auth-card {
+    height: 100%;
+  }
+
+  .rtv-auth-card {
+    max-height: none;
+  }
+
+  .rtv-art-header--route,
+  .rtv-art-header--share,
+  .rtv-art-header--together {
+    min-height: 132px;
+    padding-top: 10px;
+  }
+
+  .rtv-art-header--route .rtv-art-svg,
+  .rtv-art-header--share .rtv-art-svg,
+  .rtv-art-header--together .rtv-art-svg {
+    max-height: 128px;
+  }
+
+  .rtv-intro-loader {
+    height: 132px;
+  }
+
+  .rtv-intro-loader .rtv-intro-bike {
+    height: 126px;
   }
 }
 
@@ -793,14 +857,15 @@
 .rtv-intro-loader {
   display: grid;
   place-items: center;
-  height: 58px;
-  margin: 4px auto 0;
-  opacity: 0.86;
+  height: 188px;
+  margin: 0 auto 2px;
+  opacity: 0.94;
 }
 
-.rtv-intro-loader .bike-loader {
-  width: 112px;
-  height: 58px;
+.rtv-intro-loader .rtv-intro-bike {
+  width: min(260px, 82vw);
+  height: 178px;
+  transform: scaleX(-1);
 }
 
 @keyframes rtv-caret-blink {
@@ -820,4 +885,89 @@
   .rtv-caret {
     animation: none;
   }
+}
+
+/* Final phone geometry: every welcome/auth stage shares one viewport-sized card. */
+.rtv-auth-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+@media (max-width: 879px) {
+  .rtv-auth-shell {
+    justify-content: flex-start;
+    padding: 10px 16px 12px;
+  }
+
+  .rtv-auth-topbar {
+    flex: 0 0 auto;
+    padding-bottom: 10px;
+  }
+
+  .rtv-auth-stage {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .rtv-auth-card {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .rtv-art-header--intro,
+  .rtv-art-header--wave,
+  .rtv-art-header--signup,
+  .rtv-art-header--route,
+  .rtv-art-header--share,
+  .rtv-art-header--together {
+    height: 184px;
+    min-height: 184px;
+    flex: 0 0 184px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 879px) and (max-height: 700px) {
+  .rtv-art-header--intro,
+  .rtv-art-header--wave,
+  .rtv-art-header--signup,
+  .rtv-art-header--route,
+  .rtv-art-header--share,
+  .rtv-art-header--together {
+    height: 148px;
+    min-height: 148px;
+    flex-basis: 148px;
+    padding-top: 10px;
+  }
+
+  .rtv-art-header--route .rtv-art-svg,
+  .rtv-art-header--share .rtv-art-svg,
+  .rtv-art-header--together .rtv-art-svg {
+    max-height: 128px;
+  }
+
+  .rtv-intro-loader {
+    height: 132px;
+  }
+
+  .rtv-intro-loader .rtv-intro-bike {
+    height: 126px;
+  }
+}
+
+.rtv-auth-card > .rtv-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.rtv-auth-card > .rtv-card-body > .rtv-btn-primary,
+.rtv-onboarding-copy .rtv-btn-primary {
+  margin-top: auto;
 }

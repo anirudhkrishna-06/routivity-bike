@@ -120,7 +120,7 @@ html[data-theme="dark"] .join-candidate.selected { background: #254333; }
 .all-trips .trip-hub-card h2 { position: relative; z-index: 1; margin: 17px 0 0; font-size: clamp(15px,3vw,21px); font-weight: 400; line-height: 1.32; letter-spacing: -.015em; }
 .all-trips .trip-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(22,27,24,.12); }
 .all-trips .trip-hub-card p { margin: 0; color: #636B66; }
-.all-trips .open-trip { margin: 0 0 0 auto; padding: 7px 10px; border-radius: 9999px; background: rgba(27,94,67,.09); color: #1B5E43; font-size: 11px; }
+.all-trips .open-trip { margin: 0 0 0 auto; padding: 7px 10px; border-radius: 9999px; background: rgba(2, 40, 25, 0.99); color: #e8efed; font-size: 11px; }
 .all-trips .app-frame:has(.all-trips-hub) { overflow: visible; }
 html[data-theme="dark"] .all-trips { background: #0F1412; color: #F3F2ED; }
 html[data-theme="dark"] .all-trips .hub-orb { opacity: .18; }

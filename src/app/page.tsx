@@ -34,16 +34,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         db
           .select({ tripId: activities.tripId, distanceKmMilli: sum(activities.distanceKmMilli) })
           .from(activities)
-          .where(inArray(activities.tripId, tripIds))
+          .where(and(inArray(activities.tripId, tripIds), eq(activities.archived, false)))
           .groupBy(activities.tripId),
       ])
     : [[], []];
   const membersByTrip = new Map(memberRows.map((row) => [row.tripId, row.members]));
-  const distanceByTrip = new Map(distanceRows.map((row) => [row.tripId, Number(row.distanceKmMilli || 0)]));
+  const distanceByTrip = new Map(distanceRows.map((row) => [row.tripId, row.distanceKmMilli == null ? null : Number(row.distanceKmMilli) / 1000]));
   const tripsWithStats = uniqueTrips.map((trip) => ({
     ...trip,
     members: Number(membersByTrip.get(trip.id) || 0),
-    distanceKm: (distanceByTrip.get(trip.id) || 0) / 1000,
+    distanceKm: distanceByTrip.get(trip.id) ?? null,
   }));
 
   const query = await searchParams;

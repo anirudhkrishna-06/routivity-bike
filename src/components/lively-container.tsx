@@ -22,7 +22,7 @@ type Props = {
   readOnly?: boolean;
 };
 
-function Lottie({ file, className = "" }: { file: string; className?: string }) {
+export function Lottie({ file, className = "" }: { file: string; className?: string }) {
   const [data, setData] = useState<unknown>();
   const [node, setNode] = useState<HTMLDivElement | null>(null);
 
@@ -62,7 +62,7 @@ function Lottie({ file, className = "" }: { file: string; className?: string }) 
 }
 
 
-function GreenMountainFar() {
+export function GreenMountainFar() {
   return (
     <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="lively-ridge-svg">
       <path
@@ -73,7 +73,7 @@ function GreenMountainFar() {
   );
 }
 
-function GreenMountainNear() {
+export function GreenMountainNear() {
   return (
     <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="lively-ridge-svg">
       <path

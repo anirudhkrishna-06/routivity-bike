@@ -24,4 +24,9 @@ describe("CSV itinerary import", () => {
     const csv = ["record_type,trip_name,start_date,end_date,date,activity_type,title", "TRIP,Trip,2026-01-01,2026-01-02,,,", "ACTIVITY,Trip,2026-01-01,2026-01-02,2026-01-03,EXPLORATION,Outside"].join("\n");
     expect(parseTripCsv(csv).issues.some((issue) => issue.column === "date" && issue.severity === "error")).toBe(true);
   });
+  it("asks for distance_km on travel activities", () => {
+    const csv = [csvSchema.join(","), row({ record_type: "TRIP", trip_name: "Trip", start_date: "2026-01-01", end_date: "2026-01-02" }), row({ record_type: "ACTIVITY", date: "2026-01-01", activity_type: "TRAVEL", title: "Ride", origin: "A", destination: "B" })].join("\n");
+    const result = parseTripCsv(csv);
+    expect(result.issues).toContainEqual(expect.objectContaining({ column: "distance_km", severity: "error" }));
+  });
 });

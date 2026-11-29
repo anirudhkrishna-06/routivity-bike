@@ -15,7 +15,7 @@ RULES
 - Add one TRIP row, MEMBER rows, BUDGET rows, optional DAY rows, then chronological ACTIVITY rows.
 - Every ACTIVITY row must have a unique activity_id.
 - activity_type is TRAVEL, STAY, EXPLORATION, or CUSTOM. Heritage sites and sightseeing are EXPLORATION.
-- TRAVEL needs origin and destination. Add travel_mode and distance_km when known.
+- TRAVEL needs origin, destination, and distance_km. Ask me for the planned kilometres when I have not provided them; never leave distance_km blank for a TRAVEL row.
 - STAY uses start_time for check-in, location for the property, and nights for the number of nights.
 - Put route context in origin, destination, via_points, notes, and maps_url where known.
 - Status is PLANNED for every new activity. The user can change the plan in Routivity after import.

@@ -4,8 +4,8 @@ import Image from "next/image";
 import { FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import InstallPrompt from "@/components/pwa/install-prompt";
-import { BikeLoader } from "@/components/bike-loader";
 import { LoadingScreen } from "@/components/loading-screen";
+import { Lottie } from "@/components/lively-container";
 import gsap from "gsap";
 
 type Mode = "login" | "register";
@@ -260,18 +260,28 @@ export default function SignInPage() {
   const authCardRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
+    const card = authCardRef.current;
+    if (!card) return;
+    const cardContent = Array.from(card.children).filter(
+      (node) => !node.classList.contains("rtv-card-leaf"),
+    );
+    const logo = document.querySelector<HTMLElement>(".rtv-auth-logo");
     const context = gsap.context(() => {
-      gsap.fromTo(
-        ".rtv-auth-card > *:not(.rtv-card-leaf)",
-        { autoAlpha: 0, y: 16 },
-        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.05, ease: "power3.out" },
-      );
-      gsap.fromTo(
-        ".rtv-auth-logo",
-        { autoAlpha: 0, y: -8 },
-        { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" },
-      );
-    }, authCardRef);
+      if (cardContent.length) {
+        gsap.fromTo(
+          cardContent,
+          { autoAlpha: 0, y: 16 },
+          { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.05, ease: "power3.out" },
+        );
+      }
+      if (logo) {
+        gsap.fromTo(
+          logo,
+          { autoAlpha: 0, y: -8 },
+          { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" },
+        );
+      }
+    }, card);
     return () => context.revert();
   }, [stage, mode]);
 
@@ -352,7 +362,6 @@ export default function SignInPage() {
 
   const stages: Stage[] = ["intro", "route", "share", "together", "auth"];
   const activeDotIndex = stages.indexOf(stage);
-  const nextStage = stages[Math.min(activeDotIndex + 1, stages.length - 1)];
 
   return (
     <main className="rtv-auth-shell">
@@ -364,8 +373,8 @@ export default function SignInPage() {
           <Image
             src="/logo.png"
             alt="Routivity"
-            width={190}
-            height={68}
+            width={210}
+            height={98}
             priority
             className="rtv-auth-logo"
           />
@@ -432,7 +441,7 @@ export default function SignInPage() {
                 </h1>
                 <p className="rtv-subtitle">Trips are better together.</p>
                 <div className="rtv-intro-loader" aria-label="Preparing your journey">
-                  <BikeLoader />
+                  <Lottie file="Bike.json" className="rtv-intro-bike" />
                 </div>
 
                 <button
@@ -470,10 +479,7 @@ export default function SignInPage() {
                   {mode === "login" ? "Welcome back." : "Create your account."}
                 </h1>
 
-                <p className="rtv-subtitle rtv-subtitle--center">
-                  One calm place for the route, the people, and everything you
-                  spend along the way.
-                </p>
+                
 
                 <form className="rtv-form" onSubmit={submit}>
                   {isRegister && (
@@ -624,7 +630,7 @@ export default function SignInPage() {
 
           {/* Bottom Step Indicators & Quick Navigation */}
           <nav
-            className="rtv-card-stepbar"
+            className={`rtv-card-stepbar${stage === "auth" ? "" : " rtv-card-stepbar--dots-only"}`}
             aria-label="Onboarding and authentication steps"
           >
             <div className="rtv-step-dots">
@@ -674,15 +680,7 @@ export default function SignInPage() {
               />
             </div>
 
-            {stage !== "auth" ? (
-              <button
-                type="button"
-                className="rtv-step-next"
-                onClick={() => moveTo(nextStage)}
-              >
-                Next <span aria-hidden="true">→</span>
-              </button>
-            ) : mode === "login" ? (
+            {stage === "auth" && mode === "login" ? (
               <button
                 type="button"
                 className="rtv-step-next"
@@ -690,7 +688,7 @@ export default function SignInPage() {
               >
                 Sign up <span aria-hidden="true">→</span>
               </button>
-            ) : (
+            ) : stage === "auth" ? (
               <button
                 type="button"
                 className="rtv-step-next"
@@ -698,7 +696,7 @@ export default function SignInPage() {
               >
                 Sign in <span aria-hidden="true">→</span>
               </button>
-            )}
+            ) : null}
           </nav>
         </section>
       </div>

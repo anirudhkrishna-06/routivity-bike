@@ -190,6 +190,20 @@ export function parseTripCsv(csv: string): ImportPreview {
           severity: "error",
           message: "Travel activities need both an origin and destination.",
         });
+      if (row.activity_type === "TRAVEL" && !row.distance_km)
+        issues.push({
+          row: rowNumber,
+          column: "distance_km",
+          severity: "error",
+          message: "Travel activities need a planned distance in kilometres. Fill in distance_km in the CSV.",
+        });
+      if (row.distance_km && (!/^\d+(\.\d{1,3})?$/.test(row.distance_km) || Number(row.distance_km) <= 0))
+        issues.push({
+          row: rowNumber,
+          column: "distance_km",
+          severity: "error",
+          message: "Use a positive distance in kilometres, such as 42 or 42.5.",
+        });
       if (
         row.date &&
         trip?.start_date &&
