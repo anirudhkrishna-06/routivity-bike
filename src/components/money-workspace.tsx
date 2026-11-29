@@ -131,7 +131,9 @@ export function ExpenseForm({
   onSaved: () => void;
 }) {
   void bikeOptions;
-  const payer = defaultPayerId || people[0]?.participantId || "";
+  const payer = (defaultPayerId && people.some((p) => p.participantId === defaultPayerId))
+    ? defaultPayerId
+    : (people[0]?.participantId || "");
   const [amount, setAmount] = useState(
     initial ? (initial.amountPaise / 100).toFixed(2) : "",
   );
@@ -158,7 +160,8 @@ export function ExpenseForm({
     ],
   );
   const [selected, setSelected] = useState<string[]>(() => {
-    if (initial) return initial.shares.map((item) => item.participantId);
+    if (initial) return Array.from(new Set(initial.shares.map((item) => item.participantId)));
+    if (people.length > 0) return people.map((p) => p.participantId);
     return payer ? [payer] : [];
   });
   const [custom, setCustom] = useState<Record<string, string>>(
@@ -307,8 +310,6 @@ export function ExpenseForm({
       const updated = rows.map((item, rowIndex) =>
         rowIndex === index ? { ...item, participantId: newPayerId } : item,
       );
-      // Keep selected in sync with the full set of current payer IDs
-      setSelected(updated.map((r) => r.participantId));
       return updated;
     });
   }
@@ -319,14 +320,10 @@ export function ExpenseForm({
         (p) => !payerRows.some((r) => r.participantId === p.participantId),
       ) || people[0];
     if (!nextPerson) return;
-    setPayerRows((rows) => {
-      const updated = [
-        ...rows,
-        { participantId: nextPerson.participantId, amount: "" },
-      ];
-      setSelected(updated.map((r) => r.participantId));
-      return updated;
-    });
+    setPayerRows((rows) => [
+      ...rows,
+      { participantId: nextPerson.participantId, amount: "" },
+    ]);
   }
 
   const amountPaise = amount ? Math.round(Number(amount) * 100) : 0;
@@ -374,10 +371,26 @@ export function ExpenseForm({
     setError("");
     if (!amountPaise || !selected.length)
       return setError("Enter an amount and select at least one person.");
-    if (assigned !== amountPaise)
-      return setError(`Shares must equal ${money(amountPaise)}.`);
-    if (paid !== amountPaise)
+
+    const cleanPayments = payerRows
+      .filter((r) => r.participantId && Number(r.amount || 0) > 0)
+      .map((item) => ({
+        participantId: item.participantId,
+        amountPaise: Math.round(Number(item.amount) * 100),
+      }));
+
+    if (!cleanPayments.length)
+      return setError("Please enter payment details.");
+
+    const totalPaid = cleanPayments.reduce((sum, item) => sum + item.amountPaise, 0);
+    if (totalPaid !== amountPaise)
       return setError(`Payments must equal ${money(amountPaise)}.`);
+
+    const cleanShares = shares.filter((s) => s.participantId && s.amountPaise > 0);
+    const totalShares = cleanShares.reduce((sum, item) => sum + item.amountPaise, 0);
+    if (totalShares !== amountPaise)
+      return setError(`Shares must equal ${money(amountPaise)}.`);
+
     const payload = {
       tripId,
       idempotencyKey: crypto.randomUUID(),
@@ -394,8 +407,8 @@ export function ExpenseForm({
         category === "FUEL" && odometer
           ? Math.round(Number(odometer) * 1000)
           : undefined,
-      payments,
-      shares,
+      payments: cleanPayments,
+      shares: cleanShares,
     };
     setPending(true);
     await queueMutation({

@@ -218,16 +218,43 @@
   transform: scale(1.06);
 }
 
+.expense-sheet input,
+.expense-sheet select,
+.expense-sheet textarea {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
+.expense-sheet input::placeholder,
+.expense-sheet textarea::placeholder {
+  color: #4b5563 !important;
+  -webkit-text-fill-color: #4b5563 !important;
+  opacity: 1;
+}
+
+.expense-sheet label,
+.expense-sheet .field-label,
+.expense-sheet .split-heading,
+.expense-sheet .payer-heading,
+.expense-sheet .person-split,
+.expense-sheet .person-split > span,
+.expense-sheet .sheet-title h2,
+.expense-sheet .section-label {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
 .amount-input {
   width: 100%;
-  border: 1px solid #dfe5dc;
+  border: 1.5px solid #c7d2c9;
   border-radius: 35px;
   background: #fff;
-  font: 600 28px/1.2 "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro", "San Francisco", sans-serif;
+  font: 700 28px/1.2 "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro", "San Francisco", sans-serif;
   outline: 0;
   padding: 10px 16px;
   margin: 2px 0 12px;
-  color: #1b2520;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
 }
 
 .expense-fields {
@@ -242,8 +269,11 @@
 .field-label select,
 .split-heading select {
   width: 100%;
-  border: 1px solid #dfe5dc;
+  border: 1px solid #c7d2c9;
   background: #fff;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 500;
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 11px
@@ -256,9 +286,10 @@
 .field-label {
   display: grid;
   gap: 5px;
-  color: #778178;
-  font-size: 10px;
-  font-weight: bold;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-size: 11px;
+  font-weight: 700;
   margin-top: 10px
 }
 
@@ -266,6 +297,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  color: #000000 !important;
+  font-weight: 700;
   margin-top: 10px
 }
 
@@ -291,18 +324,24 @@
 
 .payer-row select {
   flex: 1;
-  border: 1px solid #dfe5dc;
+  border: 1px solid #c7d2c9;
   border-radius: 9px;
   background: #fff;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 500;
   padding: 7px 9px;
   font-size: 11px
 }
 
 .payer-row input {
   width: 105px;
-  border: 1px solid #dfe5dc;
+  border: 1px solid #c7d2c9;
   border-radius: 9px;
   background: #fff;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 500;
   padding: 7px 9px;
   font-size: 11px
 }
@@ -311,13 +350,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  color: #000000 !important;
+  font-weight: 700;
   margin-top: 10px
 }
 
 .split-heading select {
   width: auto;
   padding: 5px 8px;
-  font-size: 10.5px
+  font-size: 10.5px;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 500;
 }
 
 .person-split {
@@ -327,6 +371,9 @@
   border-top: 1px solid #edf0eb;
   padding: 7px 0;
   font-size: 11.5px;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 500;
   cursor: pointer
 }
 
@@ -369,10 +416,13 @@
 
 .split-input {
   width: 78px;
-  border: 1px solid #dfe5dc;
+  border: 1px solid #c7d2c9;
   border-radius: 8px;
   padding: 6px;
-  font-size: 11px
+  font-size: 11px;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  font-weight: 600;
 }
 
 .assigned {

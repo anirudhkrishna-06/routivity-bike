@@ -26,7 +26,6 @@ import "./itinerary-redesign.css";
 import "./layout-polish.css";
 import "./pwa-install.css";
 import "../components/trip-watch/trip-watch.css";
-import { OfflineBanner } from "../components/offline-banner";
 import ServiceWorkerRegistration from "../components/pwa/service-worker-registration";
 import InstallBanner from "../components/pwa/install-banner";
 import type { Metadata, Viewport } from "next";
@@ -76,14 +75,16 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Routivity",
-    statusBarStyle: "default"
+    statusBarStyle: "default",
+    startupImage: ["/icons/apple-touch-icon.png"]
   }
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ECE9E1"
+  themeColor: "#f7f7f2",
+  colorScheme: "light"
 };
 
 export default function RootLayout({
@@ -92,6 +93,19 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <meta name="color-scheme" content="light" />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              :root, html, body {
+                background-color: #f7f7f2 !important;
+                color-scheme: light !important;
+              }
+            `,
+          }}
+        />
+        <link rel="preconnect" href="https://fonts.cdnfonts.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://fonts.cdnfonts.com" />
         <link
           rel="stylesheet"
           href="https://fonts.cdnfonts.com/css/sf-pro-display"
@@ -99,7 +113,6 @@ export default function RootLayout({
       </head>
       <body>
         <ServiceWorkerRegistration />
-        <OfflineBanner />
         <InstallBanner />
         {children}
       </body>

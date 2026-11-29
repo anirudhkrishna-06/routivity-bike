@@ -754,8 +754,8 @@
 }
 
 .app.dark .loading-screen {
-  background: #111815ee;
-  color: #eef4ee
+  background: #f7f7f2f2;
+  color: #19231d;
 }
 
 .app.dark .loading-screen-inline {

@@ -76,13 +76,45 @@ function total(items: { amountPaise: number }[]) {
   return items.reduce((sum, item) => sum + item.amountPaise, 0);
 }
 async function assertParticipants(tripId: string, ids: string[]) {
-  if (!db || !ids.length || new Set(ids).size !== ids.length)
+  if (!db || !ids.length || ids.some((id) => !id?.trim()) || new Set(ids).size !== ids.length)
     throw new Error("Participants must be unique and non-empty");
   const found = await db.query.participants.findMany({
     where: and(eq(participants.tripId, tripId), inArray(participants.id, ids)),
   });
   if (found.length !== ids.length)
+    throw new Error("Every participant must belong to this trip");
+}
+
+async function assertExpenseParticipants(
+  tripId: string,
+  payments: PaymentInput[],
+  shares: ShareInput[],
+) {
+  if (!db) throw new Error("Database is not configured");
+  if (!payments.length) throw new Error("At least one payer is required");
+  if (!shares.length) throw new Error("At least one split participant is required");
+
+  const paymentIds = payments.map((p) => p.participantId?.trim()).filter(Boolean);
+  if (paymentIds.length !== payments.length || new Set(paymentIds).size !== payments.length) {
+    throw new Error("Payer participants must be unique and non-empty");
+  }
+
+  const shareIds = shares.map((s) => s.participantId?.trim()).filter(Boolean);
+  if (shareIds.length !== shares.length || new Set(shareIds).size !== shares.length) {
+    throw new Error("Split participants must be unique and non-empty");
+  }
+
+  const allParticipantIds = Array.from(new Set([...paymentIds, ...shareIds]));
+  if (!allParticipantIds.length) {
+    throw new Error("Participants must be non-empty");
+  }
+
+  const found = await db.query.participants.findMany({
+    where: and(eq(participants.tripId, tripId), inArray(participants.id, allParticipantIds)),
+  });
+  if (found.length !== allParticipantIds.length) {
     throw new Error("Every payer and share recipient must belong to this trip");
+  }
 }
 async function audit(
   tripId: string,
@@ -147,10 +179,7 @@ export async function createExpense(input: ExpenseInput) {
     throw new Error("Expense date and category are required");
   const replay = await idempotentResult(input);
   if (replay) return replay;
-  await assertParticipants(input.tripId, [
-    ...input.payments.map((item) => item.participantId),
-    ...input.shares.map((item) => item.participantId),
-  ]);
+  await assertExpenseParticipants(input.tripId, input.payments, input.shares);
   input.payments.forEach((item) =>
     positiveInteger(item.amountPaise, "Payment"),
   );
@@ -262,6 +291,9 @@ export async function editExpense(input: {
     }));
   if (total(payments) !== amountPaise || total(shares) !== amountPaise)
     throw new Error("Payments and shares must both equal the expense amount");
+  if (input.change.payments || input.change.shares) {
+    await assertExpenseParticipants(input.tripId, payments, shares);
+  }
   const result = await db!.transaction(async (tx) => {
     await tx.insert(expenseRevisions).values({
       expenseId: current.id,
