@@ -11,11 +11,14 @@
         "test:e2e": "playwright test",
         "db:generate": "drizzle-kit generate",
         "db:migrate": "drizzle-kit migrate",
-        "db:studio": "drizzle-kit studio"
+        "db:studio": "drizzle-kit studio",
+        "perf:seed": "node --experimental-strip-types scripts/perf/seed-itinerary.ts",
+        "perf:bench": "node --experimental-strip-types scripts/perf/itinerary-bench.ts"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@date-fns/tz": "^1.5.0",
+        "@gsap/react": "^2.1.2",
         "@serwist/next": "^9.5.15",
         "@tanstack/react-query": "^5.108.2",
         "@upstash/redis": "^1.41.0",
@@ -26,6 +29,9 @@
         "dexie": "^4.4.7",
         "dexie-react-hooks": "^4.4.0",
         "drizzle-orm": "^0.45.4",
+        "framer-motion": "^14.14.0",
+        "gsap": "3.13.0",
+        "lottie-web": "5.12.2",
         "lucide-react": "^1.77.0",
         "next": "16.4.6",
         "papaparse": "^5.7.1",
