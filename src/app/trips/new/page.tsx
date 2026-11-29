@@ -41,17 +41,26 @@ export default function NewTripPage() {
     window.setTimeout(() => setCopied(false), 2000);
   }
   async function chooseFile(file: File) {
-    setFileName(file.name);
-    setError("");
-    const next = parseTripCsv(await file.text());
-    setPreview(next);
-    setTripName(next.trip?.trip_name || "");
-    const creator = next.trip?.creator_name?.toLowerCase();
-    const match = next.members.find(
-      (member) => member.member_name.toLowerCase() === creator,
-    );
-    setAuthMemberName(match?.member_name || next.members[0]?.member_name || "");
-    setStep(3);
+    try {
+      const text = await file.text();
+      if (!text.trim()) throw new Error("The selected CSV is empty.");
+      const next = parseTripCsv(text);
+      setFileName(file.name);
+      setError("");
+      setPreview(next);
+      setTripName(next.trip?.trip_name || "");
+      const creator = next.trip?.creator_name?.toLowerCase();
+      const match = next.members.find(
+        (member) => member.member_name.toLowerCase() === creator,
+      );
+      setAuthMemberName(match?.member_name || next.members[0]?.member_name || "");
+      setStep(3);
+    } catch (caught) {
+      setPreview(undefined);
+      setFileName("");
+      setError(caught instanceof Error ? caught.message : "That CSV could not be read. Please choose a valid CSV file.");
+      setStep(2);
+    }
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -224,6 +233,7 @@ export default function NewTripPage() {
               <b>Drop your CSV here</b>
               <small>or tap to choose a .csv file</small>
             </label>
+            {error && <div className="auth-error" role="alert">{error}</div>}
             <button className="text-button" onClick={() => setStep(1)}>
               <ChevronLeft size={14} /> Back to plan
             </button>
@@ -344,8 +354,12 @@ export default function NewTripPage() {
   );
 }
 function dateLabel(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value || "Invalid date";
+  const date = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
-  }).format(new Date(`${value}T00:00:00`));
+    timeZone: "UTC",
+  }).format(date);
 }
