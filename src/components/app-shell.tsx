@@ -182,12 +182,8 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
             </div>
             {trips.length === 0 ? (
               <div className="empty-trip">
-                <CalendarDays size={26} />
                 <h2>No trips yet</h2>
-                <p>Create your first trip from a filled CSV template.</p>
-                <Link className="primary-button" href="/trips/new">
-                  Create a trip
-                </Link>
+                <p>Create your first trip</p>
               </div>
             ) : (
               <div className="trip-card-grid">
