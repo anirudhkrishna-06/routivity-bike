@@ -157,14 +157,6 @@ export default function NewTripPage() {
         <Link className="import-back-link" href="/">
           <ChevronLeft size={15} /> Back to all trips
         </Link>
-        <Image
-          src="/logo.png"
-          alt="Routivity"
-          width={190}
-          height={68}
-          priority
-        />
-        <span className="section-label">CREATE A TRIP</span>
         <h1>Plan, adjust, and resolve.</h1>
         <p>
           Describe your trip to an AI assistant, upload the file it gives you,
@@ -185,26 +177,17 @@ export default function NewTripPage() {
         </div>
         {step === 1 && (
           <section className="create-stage">
-            <div className="how-card">
-              <span className="section-label">HOW IT WORKS</span>
-              <ol>
-                <li>Copy the prompt</li>
-                <li>Answer the AI’s questions</li>
-                <li>Upload the CSV it gives you</li>
-              </ol>
-              <p>You can change everything in Routivity after importing.</p>
-            </div>
             <div className="ai-prompt-box">
               <div className="ai-prompt-header">
                 <span className="ai-prompt-title">
-                  <Sparkles size={16} /> Plan with ChatGPT or Claude
+                  <Sparkles size={16} /> Plan
                 </span>
                 <button
                   className="ai-prompt-copy-btn"
                   onClick={() => void copyPrompt}
                 >
                   {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                  {copied ? "Copied" : "Copy prompt"}
+                  {copied ? "Copied" : "Copy"}
                 </button>
               </div>
               <p className="ai-prompt-desc">
@@ -214,15 +197,15 @@ export default function NewTripPage() {
               <pre className="ai-prompt-preview">{AI_PROMPT_TEMPLATE}</pre>
               <div className="create-links">
                 <a href="/templates/routivity-sample.csv" download>
-                  <Download size={14} /> Download CSV template
+                  <Download size={14} /> CSV template
                 </a>
                 <a href="/routivity-trip.csv" download>
-                  <Download size={14} /> See an example trip
+                  <Download size={14} /> Sample
                 </a>
               </div>
             </div>
             <button className="auth-submit" onClick={() => setStep(2)}>
-              I have my CSV <ChevronRight size={16} />
+              I have my CSV
             </button>
           </section>
         )}

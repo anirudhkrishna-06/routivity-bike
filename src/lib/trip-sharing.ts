@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import { assertTripMember } from "@/lib/access";
@@ -71,11 +71,11 @@ export async function getParentTripData(rawToken: string) {
   if (!share || !db) return null;
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, share.tripId) });
   if (!trip) return null;
+  const tripStarted = new Intl.DateTimeFormat("en-CA", { timeZone: trip.timezone }).format(new Date()) >= trip.startDate;
   const [days, rows, location] = await Promise.all([
     db.select({ dayNumber: itineraryDays.dayNumber, date: itineraryDays.date, location: itineraryDays.location }).from(itineraryDays).where(eq(itineraryDays.tripId, trip.id)).orderBy(itineraryDays.dayNumber),
     db.select({ date: itineraryDays.date, dayNumber: itineraryDays.dayNumber, type: activities.type, title: activities.title, startTime: activities.startTime, endTime: activities.endTime, origin: activities.origin, destination: activities.destination, location: activities.location, mapsUrl: activities.mapsUrl, viaPoints: activities.viaPoints, distanceKmMilli: activities.distanceKmMilli, notes: activities.notes, travelMode: activities.travelMode, stayNights: activities.stayNights, commitment: activities.commitment, status: activities.status }).from(activities).innerJoin(itineraryDays, eq(activities.dayId, itineraryDays.id)).where(and(eq(activities.tripId, trip.id), eq(activities.archived, false))).orderBy(itineraryDays.dayNumber, activities.sortOrder),
-    db.select({ latitude: tripMemberLocations.latitude, longitude: tripMemberLocations.longitude, accuracyMeters: tripMemberLocations.accuracyMeters, recordedAt: tripMemberLocations.recordedAt, locality: tripMemberLocations.locality }).from(tripMemberLocations).innerJoin(participants, eq(participants.id, tripMemberLocations.participantId)).where(and(eq(participants.tripId, trip.id), eq(participants.status, "active"))).orderBy(tripMemberLocations.recordedAt),
+    tripStarted ? db.select({ latitude: tripMemberLocations.latitude, longitude: tripMemberLocations.longitude, accuracyMeters: tripMemberLocations.accuracyMeters, recordedAt: tripMemberLocations.recordedAt, locality: tripMemberLocations.locality }).from(tripMemberLocations).innerJoin(participants, eq(participants.id, tripMemberLocations.participantId)).where(and(eq(participants.tripId, trip.id), eq(participants.status, "active"))).orderBy(desc(tripMemberLocations.recordedAt)).limit(1) : Promise.resolve([]),
   ]);
-  const latest = location.at(-1);
-  return { trip: { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, timezone: trip.timezone }, days, activities: rows as ParentActivity[], location: latest ?? null, share: { recipientLabel: share.recipientLabel, expiresAt: share.expiresAt } };
+  return { trip: { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, timezone: trip.timezone }, days, activities: rows as ParentActivity[], location: location[0] ?? null, share: { recipientLabel: share.recipientLabel, expiresAt: share.expiresAt } };
 }

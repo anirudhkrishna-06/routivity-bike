@@ -651,6 +651,25 @@
   transform-origin: center;
 }
 
+.loading-screen-art {
+  display: grid;
+  place-items: center;
+  min-width: 132px;
+  min-height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e3f0e6 0%, #f7f7f2 68%, transparent 69%);
+  animation: loading-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes loading-breathe {
+  0%, 100% { transform: scale(.96); opacity: .82; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-screen-art { animation: none; }
+}
+
 .loading-screen p {
   font: 400 21px "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro", "San Francisco", sans-serif;
   margin: 20px 0 6px

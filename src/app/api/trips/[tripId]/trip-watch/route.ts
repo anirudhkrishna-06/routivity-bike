@@ -9,6 +9,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ tripId: st
 export async function POST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
     const body = await request.json() as { passcode?: string; recipientLabel?: string; expiresAt?: string };
-    return NextResponse.json(await createTripWatchShare({ tripId: (await params).tripId, passcode: body.passcode || "", recipientLabel: body.recipientLabel, expiresAt: body.expiresAt }));
+    const share = await createTripWatchShare({ tripId: (await params).tripId, passcode: body.passcode || "", recipientLabel: body.recipientLabel, expiresAt: body.expiresAt });
+    return NextResponse.json({ ...share, url: new URL(share.url, request.url).toString() });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to create sharing link." }, { status: 400 }); }
 }

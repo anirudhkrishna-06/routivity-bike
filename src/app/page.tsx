@@ -47,6 +47,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   }));
 
   const query = await searchParams;
-  return <AppShell user={{ name: user.name, email: user.email }} trips={tripsWithStats} initialTripId={query.trip} initialView={query.view === "analytics" ? "Analytics" : undefined} />;
+  const todayByTrip = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+  const activeTrip = uniqueTrips.find((trip) => {
+    const today = todayByTrip(trip.timezone);
+    return today >= trip.startDate && today <= trip.endDate;
+  });
+  return <AppShell user={{ name: user.name, email: user.email }} trips={tripsWithStats} initialTripId={query.trip || activeTrip?.id} initialView={query.view === "analytics" ? "Analytics" : undefined} />;
 }
 

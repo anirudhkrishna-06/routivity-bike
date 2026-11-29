@@ -17,7 +17,11 @@ export default function ServiceWorkerRegistration() {
       return;
     }
     let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
+      // The first controller handoff happens during initial PWA installation.
+      // Reloading there creates the blank-screen flash on app entry.
+      if (!hadController) return;
       if (refreshing) return;
       refreshing = true;
       window.location.reload();

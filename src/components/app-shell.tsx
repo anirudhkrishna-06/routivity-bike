@@ -58,6 +58,12 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
 
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+        const key = sessionStorage.key(index);
+        if (key?.startsWith("routivity-location-login-")) sessionStorage.removeItem(key);
+      }
+    } catch {}
     navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_USER_DATA" });
     router.push("/sign-in");
   }

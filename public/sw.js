@@ -1,4 +1,4 @@
-const VERSION = "routivity-v4";
+const VERSION = "routivity-v5";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";

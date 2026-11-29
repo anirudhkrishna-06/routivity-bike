@@ -14,10 +14,11 @@ type Activity = {
   stayNights: number | null; commitment: string; status: string;
 };
 
-function dateLabel(value: string, long = false) {
+function dateLabel(value: string, long = false, timezone?: string) {
   return new Intl.DateTimeFormat("en-IN", {
     weekday: long ? "long" : "short", day: "numeric", month: "short",
-  }).format(new Date(`${value}T12:00:00`));
+    ...(timezone ? { timeZone: timezone } : {}),
+  }).format(new Date(`${value}T12:00:00Z`));
 }
 
 function timeLabel(value: string | null) {
@@ -26,8 +27,8 @@ function timeLabel(value: string | null) {
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
-export function ParentItinerary({ days, activities, startDate, endDate }: { days: Day[]; activities: Activity[]; startDate: string; endDate: string }) {
-  const today = new Date().toISOString().slice(0, 10);
+export function ParentItinerary({ days, activities, startDate, endDate, timezone }: { days: Day[]; activities: Activity[]; startDate: string; endDate: string; timezone: string }) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
   const initialDay = days.find((day) => day.date === today)?.dayNumber || (today > endDate ? days.at(-1)?.dayNumber || 1 : 1);
   const [selectedDay, setSelectedDay] = useState(initialDay);
   const [expanded, setExpanded] = useState<string>();
@@ -64,7 +65,7 @@ export function ParentItinerary({ days, activities, startDate, endDate }: { days
               className={`day-chip ${selectedDay === item.dayNumber ? "selected" : ""} ${hasActivities ? "" : "empty"}`}
               onClick={() => { setSelectedDay(item.dayNumber); setExpanded(undefined); }}
             >
-              <small>{dateLabel(item.date)}</small>
+              <small>{dateLabel(item.date, false, timezone)}</small>
               <b>{destinations.get(item.dayNumber) || "Free day"}</b>
             </button>
           );
@@ -73,14 +74,14 @@ export function ParentItinerary({ days, activities, startDate, endDate }: { days
 
       <div className="day-header">
         <div>
-          <span className="section-label">{day ? dateLabel(day.date, true) : startDate}</span>
+          <span className="section-label">{day ? dateLabel(day.date, true, timezone) : startDate}</span>
           <h2>{destination}</h2>
         </div>
       </div>
 
       <div className="timeline">
         <div className="timeline-rail" />
-        {!items.length && <div className="empty-day"><h3>Nothing planned for {day ? dateLabel(day.date, true) : "this day"}</h3><p>A slower day by design.</p></div>}
+        {!items.length && <div className="empty-day"><h3>Nothing planned for {day ? dateLabel(day.date, true, timezone) : "this day"}</h3><p>A slower day by design.</p></div>}
         {items.map((item, index) => {
           const key = `${item.dayNumber}-${item.title}-${index}`;
           const open = expanded === key;
