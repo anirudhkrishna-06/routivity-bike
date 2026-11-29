@@ -19,4 +19,16 @@ export function getTripNow(input: { startDate: string; endDate: string; timezone
   return { kind: "wrap-up", label: "DAY WRAP-UP", title: "That’s the day.", description: "Review what happened and prepare for tomorrow.", activity: dayActivities[dayActivities.length - 1], date: local.date };
 }
 
-function addDays(value: string, amount: number) { const date = new Date(`${value}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10); }
+export function addDays(value: string, amount: number) { const date = new Date(`${value}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10); }
+
+/**
+ * Returns the date of the stay that corresponds to the overnight window:
+ * - 21:00 to 23:59: date (tonight's stay)
+ * - 00:00 to 05:59: date - 1 day (last night's stay extending into this morning)
+ * - 06:00 to 20:59: null (daytime, not overnight)
+ */
+export function getOvernightStayDate(date: string, hour: number): string | null {
+  if (hour >= 21) return date;
+  if (hour < 6) return addDays(date, -1);
+  return null;
+}
