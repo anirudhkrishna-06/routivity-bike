@@ -189,57 +189,24 @@ export function ExpenseForm({
     ).matches;
     if (reduced) return;
     const context = gsap.context(() => {
-      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+      const timeline = gsap.timeline({ defaults: { ease: "power2.out" } });
       timeline
         .fromTo(
           dim,
           { opacity: 0 },
-          { opacity: 1, duration: 0.32, ease: "power2.out" },
+          { opacity: 1, duration: 0.16, ease: "power2.out" },
         )
         .fromTo(
           sheet,
-          { opacity: 0, y: 34, scale: 0.965, filter: "blur(6px)" },
+          { opacity: 0, y: 16, scale: 0.985 },
           {
             opacity: 1,
             y: 0,
             scale: 1,
-            filter: "blur(0px)",
-            duration: 0.58,
-            ease: "back.out(1.35)",
+            duration: 0.22,
+            ease: "power3.out",
           },
-          "-=0.12",
-        )
-        .fromTo(
-          sheet.querySelector(".sheet-title"),
-          { opacity: 0, y: -10 },
-          { opacity: 1, y: 0, duration: 0.28 },
-          "-=0.27",
-        )
-        .fromTo(
-          sheet.querySelector(".amount-input"),
-          { opacity: 0, y: 14, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.3 },
-          "-=0.14",
-        )
-        .fromTo(
-          sheet.querySelectorAll(".category-card"),
-          { opacity: 0, y: 12, scale: 0.92 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.32, stagger: 0.035 },
-          "-=0.15",
-        )
-        .fromTo(
-          sheet.querySelectorAll(
-            ".expense-fields, .stay-options, .fuel-fields, .payer-heading, .payer-row, .split-heading, .person-split",
-          ),
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.3, stagger: 0.035 },
-          "-=0.16",
-        )
-        .fromTo(
-          sheet.querySelector(".expense-sheet-footer"),
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.28 },
-          "-=0.12",
+          "-=0.1",
         );
     }, sheet);
     return () => context.revert();
@@ -318,13 +285,12 @@ export function ExpenseForm({
       .timeline({ onComplete: onClose })
       .to(sheet, {
         opacity: 0,
-        y: 24,
-        scale: 0.98,
-        filter: "blur(4px)",
-        duration: 0.25,
+        y: 12,
+        scale: 0.985,
+        duration: 0.14,
         ease: "power2.in",
       })
-      .to(dim, { opacity: 0, duration: 0.2, ease: "power2.in" }, "-=0.1");
+      .to(dim, { opacity: 0, duration: 0.12, ease: "power2.in" }, "-=0.08");
   }
 
   function handleAmountChange(val: string) {

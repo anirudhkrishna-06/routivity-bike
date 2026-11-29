@@ -100,6 +100,29 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const selectedValue = useRef("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when touching or clicking anywhere outside
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(event: MouseEvent | TouchEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (selectedValue.current === value) {
       setResults([]);
@@ -114,7 +137,7 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
       const params = new URLSearchParams({ text: value });
       if (context?.trim()) params.set("context", context.trim());
       fetch(`/api/geoapify?${params.toString()}`, { signal: controller.signal })
-        .then((response) => response.json() as Promise<{ features?: { properties?: { formatted?: string; lat?: number; lon?: number } }[] }>)
+        .then((response) => response.json() as Promise<{ features?: { properties?: { formatted?: string; name?: string; lat?: number; lon?: number } }[] }>)
         .then((body) => setResults((body.features || []).flatMap((feature) => {
           const item = feature.properties;
           return item?.formatted && item.lat !== undefined && item.lon !== undefined ? [{ label: item.formatted, lat: item.lat, lon: item.lon }] : [];
@@ -124,7 +147,87 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
     }, 280);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [value, context]);
-  return <div className="place-field"><label>{label}<span className="place-input-wrap"><input role="combobox" aria-expanded={open && results.length > 0} value={value} autoComplete="off" onFocus={() => { if (results.length > 0) setOpen(true); }} onChange={(event) => { selectedValue.current = ""; onChange(event.target.value); setOpen(true); }} />{loading && <i className="place-spinner" aria-hidden="true" />}</span></label>{open && results.length > 0 && <div className="place-results" role="listbox">{results.map((place) => <button type="button" role="option" key={`${place.label}-${place.lat}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { selectedValue.current = place.label; setResults([]); setLoading(false); setOpen(false); onSelect(place); }}>{place.label}</button>)}</div>}{open && !loading && value.trim().length >= 2 && results.length === 0 && !selectedValue.current && <div className="place-results place-empty">No places found</div>}</div>;
+
+  function handleUseManual() {
+    selectedValue.current = value;
+    setResults([]);
+    setLoading(false);
+    setOpen(false);
+  }
+
+  return (
+    <div className="place-field" ref={containerRef}>
+      <label>
+        {label}
+        <span className="place-input-wrap">
+          <input
+            role="combobox"
+            aria-expanded={open && results.length > 0}
+            value={value}
+            autoComplete="off"
+            placeholder={context ? `Search in ${context} or type manually` : "Enter place name"}
+            onFocus={() => { if (results.length > 0 || value.trim().length >= 2) setOpen(true); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleUseManual();
+              }
+            }}
+            onChange={(event) => {
+              selectedValue.current = "";
+              onChange(event.target.value);
+              setOpen(true);
+            }}
+          />
+          {loading && <i className="place-spinner" aria-hidden="true" />}
+        </span>
+      </label>
+      {open && results.length > 0 && (
+        <div className="place-results" role="listbox">
+          {results.map((place) => (
+            <button
+              type="button"
+              role="option"
+              key={`${place.label}-${place.lat}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                selectedValue.current = place.label;
+                setResults([]);
+                setLoading(false);
+                setOpen(false);
+                onSelect(place);
+              }}
+            >
+              {place.label}
+            </button>
+          ))}
+          {value.trim().length >= 2 && (
+            <button
+              type="button"
+              className="place-manual-btn"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={handleUseManual}
+            >
+              ✓ Use &ldquo;{value}&rdquo; as entered
+            </button>
+          )}
+        </div>
+      )}
+      {open && !loading && value.trim().length >= 2 && results.length === 0 && !selectedValue.current && (
+        <div className="place-results place-empty">
+          <span>No exact location found</span>
+          <button
+            type="button"
+            className="place-manual-btn"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={handleUseManual}
+          >
+            ✓ Use &ldquo;{value}&rdquo; as custom place
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function LiveDirectionsLink({ destination }: { destination: string }) {
@@ -509,14 +612,18 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
     const activity = {
       type: (form.type === "BREAK" ? "CUSTOM" : form.type) as
         "TRAVEL" | "STAY" | "EXPLORATION" | "CUSTOM",
-      title: form.title || "Stay",
+      title: form.title || form.location || "Custom event",
       date: form.date,
       startTime: form.startTime || undefined,
       endTime: form.endTime || undefined,
-      location: form.location || undefined,
+      location: form.location || form.title || undefined,
       locationLat: form.locationLat ? Number(form.locationLat) : undefined,
       locationLon: form.locationLon ? Number(form.locationLon) : undefined,
-      mapsUrl: form.location && !form.locationLat ? "" : undefined,
+      mapsUrl: (form.location || form.title)
+        ? form.locationLat
+          ? undefined
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.location || form.title)}`
+        : undefined,
       origin: form.origin || undefined,
       destination: form.destination || undefined,
       notes: form.notes || undefined,
@@ -902,7 +1009,31 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                   </>
                 )}
                 {form.type === "TRAVEL" && <div className={`travel-route-status ${routeStatus}`}><span>{routeStatus === "loading" ? "Calculating route" : routeStatus === "error" ? "Route unavailable" : "Route distance"}</span><b>{form.distanceKm ? `${Number(form.distanceKm).toFixed(1)} km` : routeStatus === "loading" ? "…" : "—"}</b></div>}
-                {form.type !== "TRAVEL" && form.type !== "STAY" && <PlaceInput label="Place" context={destination} value={form.location} onChange={(value) => setForm((old) => ({ ...old, title: value, location: value, locationLat: "", locationLon: "" }))} onSelect={(place) => setForm((old) => ({ ...old, title: place.label, location: place.label, locationLat: String(place.lat), locationLon: String(place.lon) }))} />}
+                {form.type !== "TRAVEL" && form.type !== "STAY" && (
+                  <PlaceInput
+                    label="Place / Event"
+                    context={destination}
+                    value={form.location || form.title}
+                    onChange={(val) =>
+                      setForm((old) => ({
+                        ...old,
+                        title: val,
+                        location: val,
+                        locationLat: "",
+                        locationLon: "",
+                      }))
+                    }
+                    onSelect={(place) =>
+                      setForm((old) => ({
+                        ...old,
+                        title: place.label.split(",")[0]?.trim() || place.label,
+                        location: place.label,
+                        locationLat: String(place.lat),
+                        locationLon: String(place.lon),
+                      }))
+                    }
+                  />
+                )}
                 {false && <label>
                   Commitment
                   <select
@@ -927,7 +1058,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                 {dayProposal && <p className="fit-note">Review the proposed before/after change, then apply it.</p>}
                 <button
                   className="primary-action"
-                  disabled={(form.type !== "STAY" && !form.title) || busy || (form.type === "TRAVEL" && (!form.origin || !form.destination))}
+                  disabled={(form.type !== "STAY" && !form.title && !form.location) || busy || (form.type === "TRAVEL" && (!form.origin || !form.destination))}
                   onClick={() => void saveEvent()}
                 >
                   {busy

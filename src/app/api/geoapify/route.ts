@@ -12,33 +12,33 @@ export async function GET(request: Request) {
     if (!text || text.length < 2) return NextResponse.json({ features: [] });
     const url = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
     url.searchParams.set("text", text);
-    url.searchParams.set("limit", "5");
+    url.searchParams.set("limit", "8");
     url.searchParams.set("format", "geojson");
     if (context) {
       const contextSearch = new URL("https://api.geoapify.com/v1/geocode/search");
       contextSearch.searchParams.set("text", context);
       contextSearch.searchParams.set("limit", "1");
       contextSearch.searchParams.set("apiKey", apiKey);
-      const contextResponse = await fetch(contextSearch, { next: { revalidate: 3600 } });
-      const contextBody = await contextResponse.json() as { features?: { properties?: { lat?: number; lon?: number } }[] };
-      const point = contextBody.features?.[0]?.properties;
-      if (point?.lat !== undefined && point.lon !== undefined) {
-        url.searchParams.set("bias", `proximity:${point.lon},${point.lat}`);
-        // Keep generic searches inside the active day's local area. Proximity
-        // bias alone can still return a famous place from another city.
-        url.searchParams.set("filter", `circle:${point.lon},${point.lat},40000`);
-      }
+      try {
+        const contextResponse = await fetch(contextSearch, { next: { revalidate: 3600 } });
+        const contextBody = await contextResponse.json() as { features?: { properties?: { lat?: number; lon?: number } }[] };
+        const point = contextBody.features?.[0]?.properties;
+        if (point?.lat !== undefined && point.lon !== undefined) {
+          url.searchParams.set("bias", `proximity:${point.lon},${point.lat}`);
+          url.searchParams.set("filter", `circle:${point.lon},${point.lat},50000`);
+        }
+      } catch {}
     }
     url.searchParams.set("apiKey", apiKey);
     const response = await fetch(url, { next: { revalidate: 300 } });
-    if (!response.ok) throw new Error("Unable to search places");
-    let body = await response.json() as { features?: unknown[] };
-    // Keep local results preferred, but recover when Geoapify has no match
-    // inside the city radius for a valid tourist-place query.
-    if ((!body.features || body.features.length === 0) && context && url.searchParams.has("filter")) {
+    let body = response.ok ? ((await response.json()) as { features?: unknown[] }) : { features: [] };
+    // If local circle has no match (or few matches), fall back to proximity bias without strict circle filter
+    if ((!body.features || body.features.length === 0) && url.searchParams.has("filter")) {
       url.searchParams.delete("filter");
-      const fallback = await fetch(url, { next: { revalidate: 300 } });
-      if (fallback.ok) body = await fallback.json() as { features?: unknown[] };
+      try {
+        const fallback = await fetch(url, { next: { revalidate: 300 } });
+        if (fallback.ok) body = (await fallback.json()) as { features?: unknown[] };
+      } catch {}
     }
     return NextResponse.json({ features: body.features || [] });
   } catch (error) {

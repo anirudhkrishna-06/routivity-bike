@@ -8,7 +8,7 @@ import { BikeLoader } from "@/components/bike-loader";
 import { LoadingScreen } from "@/components/loading-screen";
 import gsap from "gsap";
 
-type Mode = "login" | "register" | "magic";
+type Mode = "login" | "register";
 type Stage = "intro" | "route" | "share" | "together" | "auth";
 
 const onboardingSlides = [
@@ -44,7 +44,7 @@ function RideExploreIllustration() {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Organic Soft Green Frame (Inspired by Screen 1) */}
+      {/* Organic Soft Green Frame */}
       <path
         d="M46 112C35 64 78 18 148 14C218 10 294 36 303 98C312 160 258 202 178 204C98 206 57 160 46 112Z"
         fill="#E3F0E6"
@@ -139,7 +139,7 @@ function WaveHorizonIllustration() {
         fill="#E8794A"
       />
 
-      {/* Curved Wave Transition into Paper Card (Inspired by Screen 2) */}
+      {/* Curved Wave Transition into Paper Card */}
       <path
         d="M0 94C112 74 226 126 440 104V132H0V94Z"
         fill="#FFFEFA"
@@ -166,7 +166,7 @@ function CompassCrewIllustration() {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Organic Backdrop Shape (Inspired by Screen 3) */}
+      {/* Organic Backdrop Shape */}
       <path
         d="M78 66C72 32 108 10 162 10C216 10 254 34 248 68C242 102 204 124 158 124C112 124 84 100 78 66Z"
         fill="#E3F0E6"
@@ -254,7 +254,6 @@ export default function SignInPage() {
   const [stage, setStage] = useState<Stage>("intro");
   const [mode, setMode] = useState<Mode>("login");
   const [error, setError] = useState("");
-  const [magicLink, setMagicLink] = useState("");
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [typedIntro, setTypedIntro] = useState("");
@@ -265,12 +264,12 @@ export default function SignInPage() {
       gsap.fromTo(
         ".rtv-auth-card > *:not(.rtv-card-leaf)",
         { autoAlpha: 0, y: 16 },
-        { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.06, ease: "power3.out" },
+        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.05, ease: "power3.out" },
       );
       gsap.fromTo(
         ".rtv-auth-logo",
         { autoAlpha: 0, y: -8 },
-        { autoAlpha: 1, y: 0, duration: 0.65, ease: "power3.out" },
+        { autoAlpha: 1, y: 0, duration: 0.5, ease: "power3.out" },
       );
     }, authCardRef);
     return () => context.revert();
@@ -278,14 +277,14 @@ export default function SignInPage() {
 
   useLayoutEffect(() => {
     if (stage !== "intro") return;
-    const text = "Make room for the good stuff.";
+    const text = "Every journey starts here.";
     let index = 0;
     const resetTimer = window.setTimeout(() => setTypedIntro(""), 0);
     const timer = window.setInterval(() => {
       index += 1;
       setTypedIntro(text.slice(0, index));
       if (index === text.length) window.clearInterval(timer);
-    }, 62);
+    }, 45);
     return () => {
       window.clearTimeout(resetTimer);
       window.clearInterval(timer);
@@ -296,16 +295,16 @@ export default function SignInPage() {
     if (nextStage === stage) return;
     gsap.to(".rtv-auth-card", {
       autoAlpha: 0,
-      y: 12,
-      duration: 0.18,
+      y: 10,
+      duration: 0.16,
       ease: "power2.in",
       onComplete: () => {
         setStage(nextStage);
         window.requestAnimationFrame(() => {
           gsap.fromTo(
             ".rtv-auth-card",
-            { autoAlpha: 0, y: -12 },
-            { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out" },
+            { autoAlpha: 0, y: -10 },
+            { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" },
           );
         });
       },
@@ -316,7 +315,6 @@ export default function SignInPage() {
     moveTo("auth");
     setMode(nextMode);
     setError("");
-    setMagicLink("");
     setShowPassword(false);
   }
 
@@ -324,11 +322,9 @@ export default function SignInPage() {
     event.preventDefault();
     setPending(true);
     setError("");
-    setMagicLink("");
 
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const endpoint =
-      mode === "magic" ? "/api/auth/magic-link" : "/api/auth/" + mode;
+    const endpoint = "/api/auth/" + mode;
 
     try {
       const response = await fetch(endpoint, {
@@ -338,20 +334,10 @@ export default function SignInPage() {
       });
       const payload = (await response.json()) as {
         error?: string;
-        developmentLink?: string;
       };
       if (!response.ok) {
         setPending(false);
         setError(payload.error || "Unable to sign in.");
-        return;
-      }
-
-      if (mode === "magic") {
-        setPending(false);
-        setMagicLink(
-          payload.developmentLink ||
-            "Check your email for a secure sign-in link."
-        );
         return;
       }
 
@@ -362,7 +348,6 @@ export default function SignInPage() {
     }
   }
 
-  const isMagic = mode === "magic";
   const isRegister = mode === "register";
 
   const stages: Stage[] = ["intro", "route", "share", "together", "auth"];
@@ -390,8 +375,8 @@ export default function SignInPage() {
         </div>
       </header>
 
-      {/* Main Stage (Single Card on Mobile/Tablet, Split Editorial + Card on Desktop) */}
-      <div className="rtv-auth-stage">
+      {/* Main Stage */}
+      <div className="rtv-auth-stage rtv-auth-stage--split">
         {/* Desktop Editorial Column */}
         <section
           className="rtv-desktop-editorial"
@@ -408,7 +393,7 @@ export default function SignInPage() {
           </p>
           <div className="rtv-desktop-card-preview">
             <p className="rtv-journal-note" style={{ marginTop: 0 }}>
-              “Less tab-juggling at fuel stops, more time on the ridge.”
+              “Clear route planning before the ride, seamless splits along the way.”
             </p>
             <ul className="rtv-intro-pillars" style={{ marginTop: 12, marginBottom: 0 }}>
               <li className="rtv-intro-pillar">
@@ -429,7 +414,7 @@ export default function SignInPage() {
           </div>
         </section>
 
-        {/* Interactive Onboarding / Auth Card */}
+        {/* Interactive Onboarding / Auth Card with Fixed Geometry */}
         <section ref={authCardRef} className="rtv-auth-card" aria-live="polite">
           <LeafWatermark className="rtv-card-leaf rtv-card-leaf--left" />
           <LeafWatermark className="rtv-card-leaf rtv-card-leaf--right" />
@@ -469,7 +454,7 @@ export default function SignInPage() {
             />
           ) : (
             <>
-              {/* Header Artwork changes smoothly between Sign In / Magic Link and Sign Up */}
+              {/* Header Artwork */}
               {isRegister ? (
                 <div className="rtv-art-header rtv-art-header--signup">
                   <CompassCrewIllustration />
@@ -481,13 +466,8 @@ export default function SignInPage() {
               )}
 
               <div className="rtv-card-body">
-
                 <h1 className="rtv-title rtv-title--center">
-                  {isMagic
-                    ? "No password to remember."
-                    : mode === "login"
-                    ? "Back to the good stuff."
-                    : "Create Account"}
+                  {mode === "login" ? "Welcome back." : "Create your account."}
                 </h1>
 
                 <p className="rtv-subtitle rtv-subtitle--center">
@@ -534,96 +514,75 @@ export default function SignInPage() {
                     </div>
                   </div>
 
-                  {!isMagic && (
-                    <div className="rtv-field">
-                      <div className="rtv-field-header">
-                        <label className="rtv-label" htmlFor="rtv-password">
-                          Password
-                        </label>
-                        {mode === "login" && (
-                          <button
-                            type="button"
-                            className="rtv-inline-link"
-                            onClick={() => switchMode("magic")}
-                          >
-                            Sign in with magic link
-                          </button>
-                        )}
-                      </div>
-                      <div className="rtv-input-wrap">
-                        <input
-                          id="rtv-password"
-                          className="rtv-input rtv-input--has-toggle"
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          required
-                          autoComplete={
-                            mode === "login"
-                              ? "current-password"
-                              : "new-password"
-                          }
-                          placeholder="••••••••"
-                          disabled={pending}
-                        />
-                        <button
-                          type="button"
-                          className="rtv-eye-btn"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                          aria-pressed={showPassword}
-                        >
-                          {showPassword ? (
-                            <svg
-                              width="18"
-                              height="18"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                              <line x1="1" y1="1" x2="23" y2="23" />
-                            </svg>
-                          ) : (
-                            <svg
-                              width="18"
-                              height="18"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          )}
-                        </button>
-                      </div>
+                  <div className="rtv-field">
+                    <div className="rtv-field-header">
+                      <label className="rtv-label" htmlFor="rtv-password">
+                        Password
+                      </label>
                     </div>
-                  )}
+                    <div className="rtv-input-wrap">
+                      <input
+                        id="rtv-password"
+                        className="rtv-input rtv-input--has-toggle"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        autoComplete={
+                          mode === "login"
+                            ? "current-password"
+                            : "new-password"
+                        }
+                        placeholder="••••••••"
+                        disabled={pending}
+                      />
+                      <button
+                        type="button"
+                        className="rtv-eye-btn"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        aria-pressed={showPassword}
+                      >
+                        {showPassword ? (
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                          </svg>
+                        ) : (
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  </div>
 
                   {error && (
                     <div className="rtv-alert rtv-alert--error" role="alert">
                       {error}
-                    </div>
-                  )}
-
-                  {magicLink && (
-                    <div className="rtv-alert rtv-alert--success" role="status">
-                      {magicLink.startsWith("http") ? (
-                        <a href={magicLink}>Open your sign-in link</a>
-                      ) : (
-                        magicLink
-                      )}
                     </div>
                   )}
 
@@ -639,8 +598,6 @@ export default function SignInPage() {
                     )}
                     {pending
                       ? "Working..."
-                      : isMagic
-                      ? "Email me a sign-in link"
                       : mode === "login"
                       ? "Sign In"
                       : "Create Account"}
@@ -648,50 +605,24 @@ export default function SignInPage() {
                 </form>
 
                 <div className="rtv-mode-footer">
-                  {isMagic ? (
-                    <span>
-                      Prefer your password?{" "}
-                      <button
-                        type="button"
-                        className="rtv-mode-switch-btn"
-                        onClick={() => switchMode("login")}
-                      >
-                        Use a password instead
-                      </button>
-                    </span>
-                  ) : (
-                    <span>
-                      {mode === "login" ? "I'm a new traveler. " : "Already have an account? "}
-                      <button
-                        type="button"
-                        className="rtv-mode-switch-btn"
-                        onClick={() =>
-                          switchMode(mode === "login" ? "register" : "login")
-                        }
-                      >
-                        {mode === "login" ? "Create account" : "Sign in"}
-                      </button>
-                    </span>
-                  )}
-
-                  {isRegister && (
-                    <span>
-                      Want passwordless entry?{" "}
-                      <button
-                        type="button"
-                        className="rtv-mode-switch-btn"
-                        onClick={() => switchMode("magic")}
-                      >
-                        Sign in with a magic link
-                      </button>
-                    </span>
-                  )}
+                  <span>
+                    {mode === "login" ? "I'm a new traveler. " : "Already have an account? "}
+                    <button
+                      type="button"
+                      className="rtv-mode-switch-btn"
+                      onClick={() =>
+                        switchMode(mode === "login" ? "register" : "login")
+                      }
+                    >
+                      {mode === "login" ? "Create an account" : "Sign in"}
+                    </button>
+                  </span>
                 </div>
               </div>
             </>
           )}
 
-          {/* Bottom Step Indicators & Quick Navigation (Inspired by the 3-card template footer) */}
+          {/* Bottom Step Indicators & Quick Navigation */}
           <nav
             className="rtv-card-stepbar"
             aria-label="Onboarding and authentication steps"
@@ -705,7 +636,6 @@ export default function SignInPage() {
                 onClick={() => {
                   setStage("intro");
                   setError("");
-                  setMagicLink("");
                 }}
                 aria-label="Overview slide"
                 aria-current={activeDotIndex === 0 ? "step" : undefined}
@@ -752,7 +682,7 @@ export default function SignInPage() {
               >
                 Next <span aria-hidden="true">→</span>
               </button>
-            ) : mode === "login" || isMagic ? (
+            ) : mode === "login" ? (
               <button
                 type="button"
                 className="rtv-step-next"

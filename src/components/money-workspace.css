@@ -587,7 +587,7 @@ html[data-theme="dark"] .expense-sheet-footer {
   will-change: opacity;
 }
 
-.expense-sheet { will-change: transform, opacity, filter }
+.expense-sheet { will-change: transform, opacity; transform: translateZ(0); }
 .expense-sheet, .sheet-backdrop > *:not(.sheet-dim) { position: relative; z-index: 1 }
 .sheet-backdrop.is-closing { pointer-events: none }
 
