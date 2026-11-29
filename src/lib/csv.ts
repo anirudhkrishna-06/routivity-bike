@@ -66,6 +66,15 @@ function cleanCsvText(csv: string) {
     .trim();
 }
 
+function normalizeDate(value: string) {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const dayFirst = trimmed.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  if (!dayFirst) return trimmed;
+  const [, day, month, year] = dayFirst;
+  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
 function isAllowedMapsUrl(value: string) {
   try {
     return new Set([
@@ -115,6 +124,12 @@ export function parseTripCsv(csv: string): ImportPreview {
       ]),
     );
     normalized.record_type = normalized.record_type?.toUpperCase() || "";
+    if (normalized.start_date) normalized.start_date = normalizeDate(normalized.start_date);
+    if (normalized.end_date) normalized.end_date = normalizeDate(normalized.end_date);
+    if (normalized.date) normalized.date = normalizeDate(normalized.date);
+    if (normalized.applicable_to && normalized.applicable_to.toUpperCase() !== "ALL") {
+      normalized.applicable_to = normalizeDate(normalized.applicable_to);
+    }
     if (normalized.record_type === "ACTIVITY") {
       const typeAliases: Record<string, string> = {
         RIDE: "TRAVEL",

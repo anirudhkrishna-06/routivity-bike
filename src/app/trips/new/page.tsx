@@ -243,7 +243,7 @@ export default function NewTripPage() {
           <section className="create-stage review-stage">
             <div className="review-summary">
               <span>
-                <b>{preview.days.length || "—"}</b> days
+                <b>{tripDayCount(preview.trip) || preview.days.length || "—"}</b> days
               </span>
               <span>
                 <b>{preview.activities.length}</b> activities
@@ -362,4 +362,12 @@ function dateLabel(value: string) {
     month: "short",
     timeZone: "UTC",
   }).format(date);
+}
+
+function tripDayCount(trip?: Record<string, string>) {
+  if (!trip?.start_date || !trip.end_date) return 0;
+  const start = new Date(`${trip.start_date}T12:00:00Z`);
+  const end = new Date(`${trip.end_date}T12:00:00Z`);
+  const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+  return Number.isFinite(days) && days > 0 ? days : 0;
 }
