@@ -40,6 +40,8 @@
 }
 .trip-watch-content > * {
   margin-bottom: 0 !important;
+  min-width: 0;
+  max-width: 100%;
 }
 @media (max-width: 760px) {
   .trip-watch-page { width: 100vw; min-width: 320px; overflow-x: hidden; }
@@ -62,7 +64,9 @@
 @keyframes trip-watch-refresh-spin { to { transform: rotate(360deg); } }
 .trip-watch-itinerary.new-itinerary {
   max-width: none;
-  padding: 20px;
+  width: 100%;
+  min-width: 0;
+  padding: 20px 18px;
 }
 .trip-watch-itinerary .itinerary-top h1 {
   font-size: 30px;
@@ -95,7 +99,7 @@
   border-radius: 0;
   box-shadow: none;
   overflow: visible;
-  padding: 24px 0 50px;
+  padding: 24px 18px 50px;
 }
 .trip-watch-itinerary .itinerary-top h1 {
   font-size: 32px;
@@ -158,11 +162,27 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.trip-watch-itinerary .event-details,
+.trip-watch-itinerary .travel-insights,
+.trip-watch-itinerary .travel-metrics,
+.trip-watch-itinerary .travel-points,
+.trip-watch-itinerary .travel-metric,
+.trip-watch-itinerary .travel-points ul {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.trip-watch-itinerary .travel-metric strong,
+.trip-watch-itinerary .travel-metric small,
+.trip-watch-itinerary .travel-points li {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 600px) {
   .trip-watch-itinerary .day-rail {
-    width: calc(100% + 24px);
-    margin-inline: -12px;
-    padding-inline: 12px;
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -170,8 +190,14 @@
     touch-action: pan-x;
   }
   .trip-watch-itinerary .day-chip {
-    flex: 0 0 clamp(136px, 42vw, 164px);
+    flex: 0 0 100px;
     min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .trip-watch-itinerary.new-itinerary {
+    padding: 16px 12px 50px;
   }
 }
 
