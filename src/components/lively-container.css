@@ -592,6 +592,23 @@
   z-index: 6;
 }
 
+/* The parent watch has no action footer, so keep the message in the open
+   upper area and leave the lower area exclusively for the packing scene. */
+@media (max-width: 600px) {
+  .lively-container.read-only.is-before {
+    justify-content: flex-start;
+    gap: 22px;
+    min-height: 400px;
+  }
+  .lively-container.read-only.is-before .lively-body {
+    min-height: 0;
+    padding-top: 0;
+  }
+  .lively-container.read-only.is-before .lively-prep-backdrop {
+    height: 58%;
+  }
+}
+
 /* Defensive sizing: live copy must remain inside the card at every width. */
 .lively-container,
 .lively-container .lively-header,

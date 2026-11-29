@@ -137,6 +137,44 @@
 }
 .trip-watch-map-debug a { background: transparent; color: #285f48; }
 
+/* Keep the day picker swipeable on narrow screens and stop itinerary cards
+   from being widened by long titles, locations, or status labels. */
+.trip-watch-itinerary .timeline,
+.trip-watch-itinerary .timeline-event,
+.trip-watch-itinerary .event-card,
+.trip-watch-itinerary .event-main {
+  min-width: 0;
+}
+.trip-watch-itinerary .event-card {
+  overflow: hidden;
+}
+.trip-watch-itinerary .event-main b,
+.trip-watch-itinerary .event-main small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip-watch-itinerary .commitment {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .trip-watch-itinerary .day-rail {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    padding-inline: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+  }
+  .trip-watch-itinerary .day-chip {
+    flex: 0 0 clamp(136px, 42vw, 164px);
+    min-width: 0;
+  }
+}
+
 .settings-stagger:has(.trip-watch-settings-modal) {
   transform: none !important;
   animation: none !important;
