@@ -193,7 +193,7 @@ export default function NewTripPage() {
                 </span>
                 <button
                   className="ai-prompt-copy-btn"
-                  onClick={() => void copyPrompt}
+                  onClick={() => void copyPrompt()}
                 >
                   {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
                   {copied ? "Copied" : "Copy"}

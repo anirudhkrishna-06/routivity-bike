@@ -420,10 +420,13 @@ export function ExpenseForm({
         : payload,
       createdAt: Date.now(),
     });
-    const result = await flushPendingMutations();
-    setPending(false);
-    if (result[0]?.error) return setError(result[0].error);
+    // Close immediately — optimistic update; flush runs in background
     onSaved();
+    void flushPendingMutations().then(() => {
+      window.dispatchEvent(new CustomEvent("routivity-refresh"));
+    }).catch(() => {
+      window.dispatchEvent(new CustomEvent("routivity-refresh"));
+    });
   }
 
   return (
