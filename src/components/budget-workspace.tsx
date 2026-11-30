@@ -79,7 +79,10 @@ export function BudgetWorkspace({ tripId, trip, onAddExpense }: { tripId: string
     }).filter((x) => showPast || !x.past || x.here).sort((a, b) => Number(b.here) - Number(a.here) || a.date.localeCompare(b.date));
   }, [data, trip, showPast]);
 
-  const totals = useMemo(() => (data?.budgetSummary || []).reduce((out, b) => ({ planned: out.planned + b.plannedPaise, actual: out.actual + b.actualPaise }), { planned: 0, actual: 0 }), [data]);
+  const totals = useMemo(() => ({
+    planned: (data?.budgetSummary || []).reduce((sum, budget) => sum + budget.plannedPaise, 0),
+    actual: (data?.expenses || []).reduce((sum, expense) => sum + (expense.reversedAt ? 0 : expense.amountPaise), 0),
+  }), [data]);
   if (!data && loading) return <LoadingScreen inline label="Loading budget" />;
   if (!data) return <section className="budget-workspace rise-in"><div className="budget-error">{error || "Budget unavailable"}</div></section>;
 

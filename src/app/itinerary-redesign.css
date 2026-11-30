@@ -224,6 +224,11 @@
   background: #e8ece8;
   color: #526157;
 }
+.event-main b .activity-complete-check {
+  margin-left: 6px;
+  color: #285f48;
+  vertical-align: middle;
+}
 .event-details {
   display: grid;
   max-height: 0;

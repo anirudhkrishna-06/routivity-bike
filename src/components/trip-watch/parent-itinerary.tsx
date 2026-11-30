@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { CheckCircle2, ExternalLink } from "lucide-react";
 import { TravelInsights } from "@/components/itinerary-workspace";
 import { dayDestination } from "@/lib/itinerary/engine";
 
@@ -30,9 +30,11 @@ function timeLabel(value: string | null) {
 export function ParentItinerary({ days, activities, startDate, endDate, timezone }: { days: Day[]; activities: Activity[]; startDate: string; endDate: string; timezone: string }) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
   const initialDay = days.find((day) => day.date === today)?.dayNumber || (today > endDate ? days.at(-1)?.dayNumber || 1 : 1);
-  const [selectedDay, setSelectedDay] = useState(initialDay);
+  const [selection, setSelection] = useState<{ dayNumber: number; date: string }>();
+  const selectedDay = selection?.date === today ? selection.dayNumber : initialDay;
   const [expanded, setExpanded] = useState<string>();
   const day = days.find((item) => item.dayNumber === selectedDay) || days[0];
+  const orderedDays = [...days].sort((a, b) => Number(b.date === today) - Number(a.date === today) || a.dayNumber - b.dayNumber);
   const items = useMemo(() => activities.filter((item) => item.dayNumber === day?.dayNumber), [activities, day]);
   const destinations = useMemo(() => {
     const result = new Map<number, string>();
@@ -55,7 +57,7 @@ export function ParentItinerary({ days, activities, startDate, endDate, timezone
       </div>
 
       <div className="day-rail" aria-label="Trip days">
-        {days.map((item) => {
+        {orderedDays.map((item) => {
           const hasActivities = activities.some((activity) => activity.dayNumber === item.dayNumber);
           return (
             <button
@@ -63,7 +65,7 @@ export function ParentItinerary({ days, activities, startDate, endDate, timezone
               key={item.dayNumber}
               aria-selected={selectedDay === item.dayNumber}
               className={`day-chip ${selectedDay === item.dayNumber ? "selected" : ""} ${hasActivities ? "" : "empty"}`}
-              onClick={() => { setSelectedDay(item.dayNumber); setExpanded(undefined); }}
+              onClick={() => { setSelection({ dayNumber: item.dayNumber, date: today }); setExpanded(undefined); }}
             >
               <small>{dateLabel(item.date, false, timezone)}</small>
               <b>{destinations.get(item.dayNumber) || "Free day"}</b>
@@ -89,7 +91,7 @@ export function ParentItinerary({ days, activities, startDate, endDate, timezone
             <article className={`timeline-event ${item.type.toLowerCase()} ${open ? "expanded" : ""}`} key={key}>
               <button type="button" className="event-card" aria-expanded={open} onClick={() => setExpanded(open ? undefined : key)}>
                 <span className="event-time">{timeLabel(item.startTime)}{item.endTime && ` – ${timeLabel(item.endTime)}`}</span>
-                <span className="event-main"><b>{item.title}</b><small>{item.origin && item.destination ? `${item.origin} → ${item.destination}` : item.location || (item.type === "STAY" ? "Overnight stay" : "")}</small></span>
+                <span className="event-main"><b>{item.title}{item.status === "done" && <CheckCircle2 className="activity-complete-check" size={15} aria-label="Completed" />}</b><small>{item.origin && item.destination ? `${item.origin} → ${item.destination}` : item.location || (item.type === "STAY" ? "Overnight stay" : "")}</small></span>
                 <span className={`commitment ${item.status === "done" ? "done" : String(item.commitment || "PLANNED").toLowerCase()}`}>{item.status === "done" ? "done" : item.type === "STAY" ? "stay" : String(item.commitment || "PLANNED").toLowerCase()}</span>
               </button>
               <div className={`event-details ${open ? "open" : ""}`} aria-hidden={!open}>

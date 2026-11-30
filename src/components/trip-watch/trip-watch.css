@@ -43,6 +43,18 @@
   min-width: 0;
   max-width: 100%;
 }
+.trip-watch-content .lively-container.read-only.is-travel {
+  justify-content: flex-start;
+  gap: 18px;
+}
+.trip-watch-content .lively-container.read-only.is-travel .lively-body {
+  align-items: flex-start;
+}
+.trip-watch-content .activity-complete-check {
+  margin-left: 6px;
+  color: #285f48;
+  vertical-align: middle;
+}
 @media (max-width: 760px) {
   .trip-watch-page { width: 100vw; min-width: 320px; overflow-x: hidden; }
   .trip-watch-brand,

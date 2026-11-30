@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import {
   CalendarPlus,
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   MapPin,
@@ -835,7 +836,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                     {item.endTime && ` – ${timeLabel(item.endTime)}`}
                   </span>
                   <span className="event-main">
-                    <b>{item.title}</b>
+                    <b>{item.title}{item.status === "done" && <CheckCircle2 className="activity-complete-check" size={15} aria-label="Completed" />}</b>
                     <small>
                       {item.origin && item.destination
                         ? `${item.origin} → ${item.destination}`
