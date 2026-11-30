@@ -333,6 +333,29 @@ export default function NewTripPage() {
               </div>
             </label>
             {error && <div className="auth-error">{error}</div>}
+            {(!tripName.trim() || !authMemberName || issues.some((issue) => issue.severity === "error")) && (
+              <div
+                style={{
+                  background: "#fef3c7",
+                  border: "1px solid #fde68a",
+                  color: "#92400e",
+                  borderRadius: "10px",
+                  padding: "10px 14px",
+                  fontSize: "12px",
+                  lineHeight: "1.5",
+                  marginBottom: "12px",
+                }}
+              >
+                <b>Before creating your trip:</b>
+                <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+                  {!tripName.trim() && <li>Enter a trip name</li>}
+                  {!authMemberName && <li>Select which rider you are under &ldquo;Which rider are you?&rdquo;</li>}
+                  {issues.some((issue) => issue.severity === "error") && (
+                    <li>Resolve the CSV errors listed in Checks above</li>
+                  )}
+                </ul>
+              </div>
+            )}
             <form onSubmit={submit}>
               <button
                 className="auth-submit"

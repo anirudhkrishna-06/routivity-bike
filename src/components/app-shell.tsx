@@ -13,6 +13,7 @@ import { MoneySettlementWorkspace } from "./money-settlement-workspace";
 import { BudgetWorkspace } from "./budget-workspace";
 import { AnalyticsWorkspace } from "./analytics-workspace";
 import { TripNowDashboard } from "./trip-now-dashboard";
+import { LiveLocationConsent } from "./live-location-consent";
 import { LoadingScreen } from "./loading-screen";
 import { ExpenseModal } from "./expense-modal";
 import { preloadBikeLoader } from "./bike-loader";
@@ -158,6 +159,15 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
             )}
           </div>
         </header>
+
+        {selectedTrip && (
+          <LiveLocationConsent
+            compact
+            tripId={selectedTrip.id}
+            tripStartDate={selectedTrip.startDate}
+            tripTimezone={selectedTrip.timezone}
+          />
+        )}
 
         {!selectedTrip ? (
           <section className="trip-hub all-trips-hub" ref={hubRef}>
