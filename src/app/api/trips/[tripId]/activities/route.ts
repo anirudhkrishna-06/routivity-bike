@@ -7,6 +7,7 @@ import {
   listTripItinerary,
   moveActivity,
   restoreActivity,
+  splitTravel,
   updateActivity,
 } from "@/app/actions/trips";
 import { getOrSetCache } from "@/lib/cache";
@@ -66,6 +67,7 @@ export async function POST(
     const payload = { ...body.payload, tripId };
     let result: unknown;
     if (body.operation === "create") result = await createActivity(payload as Parameters<typeof createActivity>[0]);
+    else if (body.operation === "split") result = await splitTravel(payload as Parameters<typeof splitTravel>[0]);
     else if (body.operation === "update") result = await updateActivity(payload as Parameters<typeof updateActivity>[0]);
     else if (body.operation === "delete") result = await deleteActivity(payload as Parameters<typeof deleteActivity>[0]);
     else if (body.operation === "restore") result = await restoreActivity(payload as Parameters<typeof restoreActivity>[0]);

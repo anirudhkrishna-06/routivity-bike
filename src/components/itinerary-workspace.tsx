@@ -338,7 +338,9 @@ function AnimatedDistance({ value, active }: { value: number; active: boolean })
 
 export function TravelInsights({ item, active }: { item: { notes?: string | null; distanceKmMilli?: number | null }; active: boolean }) {
   const parsed = parseTravelDetails(item.notes);
-  const distanceKm = parsed.distanceKm ?? (item.distanceKmMilli ? item.distanceKmMilli / 1000 : undefined);
+  const distanceKm = item.distanceKmMilli != null
+    ? item.distanceKmMilli / 1000
+    : parsed.distanceKm;
   const points = parsed.points;
   const columns = [points.slice(0, Math.ceil(points.length / 2)), points.slice(Math.ceil(points.length / 2))];
 
@@ -385,6 +387,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   const [expanded, setExpanded] = useState<string>();
   const [panel, setPanel] = useState<Panel>(null);
   const [editing, setEditing] = useState<Activity>();
+  const [splitTarget, setSplitTarget] = useState<Activity>();
   const [form, setForm] = useState({ ...initialForm });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -441,7 +444,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   function closePanel() {
     if (!panel || closing) return;
     setClosing(true);
-    window.setTimeout(() => { setPanel(null); setClosing(false); }, 220);
+    window.setTimeout(() => { setPanel(null); setClosing(false); setSplitTarget(undefined); }, 220);
   }
   async function load(preserveSelectedDay = false) {
     try {
@@ -589,6 +592,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   }, [panel, form.type, form.distanceKm, form.startTime, form.endTime, form.stopEnabled, form.firstDistanceKm, form.secondDistanceKm, form.durationMinutes, form.firstDurationMinutes, form.secondDurationMinutes]);
   function openEvent(item?: Activity, start?: number, end?: number) {
     if (!online) return;
+    setSplitTarget(undefined);
     if (item) {
       setEditing(item);
       setForm({
@@ -627,6 +631,28 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
         origin: days.find((candidate) => candidate.dayNumber === selectedDay - 1)?.location || days[0]?.location || "",
       });
     }
+    setError("");
+    setClosing(false);
+    setPanel("event");
+  }
+  function openStop(item: Activity) {
+    if (!online || item.type !== "TRAVEL") return;
+    setEditing(item);
+    setSplitTarget(item);
+    setForm({
+      ...initialForm,
+      type: "TRAVEL",
+      date: item.date,
+      startTime: item.startTime || "",
+      endTime: item.endTime || "",
+      origin: item.origin || "",
+      destination: item.destination || "",
+      notes: item.notes || "",
+      commitment: item.commitment || "PLANNED",
+      status: item.status || "planned",
+      travelMode: item.travelMode || "Bike",
+      stopEnabled: true,
+    });
     setError("");
     setClosing(false);
     setPanel("event");
@@ -775,13 +801,25 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
         distanceKmMilli: Math.round(firstRoute.distanceKm * 1000),
       };
     }
+    if (splitTarget && !additionalActivities) {
+      setBusy(false);
+      setError("Unable to calculate both travel legs for this stop.");
+      return;
+    }
     const previous = editing;
     const response = await fetch(`/api/trips/${tripId}/activities`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        operation: editing ? "update" : "create",
-        payload: editing
+        operation: splitTarget ? "split" : editing ? "update" : "create",
+        payload: splitTarget
+          ? {
+              activityId: splitTarget.id,
+              idempotencyKey: crypto.randomUUID(),
+              activity,
+              additionalActivities,
+            }
+          : editing
           ? {
               activityId: editing.id,
               idempotencyKey: crypto.randomUUID(),
@@ -790,19 +828,39 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
           : { idempotencyKey: crypto.randomUUID(), activity, additionalActivities },
       }),
     });
-    const body = (await response.json()) as { error?: string; id?: string; activities?: { id: string }[] };
+    const body = (await response.json()) as { error?: string; id?: string; activity?: { id: string }; activities?: { id: string }[] };
     setBusy(false);
     if (!response.ok) {
       setError(body.error || "Couldn't save. Your entry is kept.");
       return;
     }
     const createdIds = body.activities?.map((item) => item.id) || [];
-    const undoId = previous?.id || body.id || createdIds[0];
+    const undoId = splitTarget?.id || previous?.id || body.id || body.activity?.id || createdIds[0];
     if (undoId) {
       setHighlightedId(undoId);
       window.setTimeout(() => setHighlightedId(undefined), 700);
     }
-    if (undoId) showToast(previous ? "Event saved" : additionalActivities ? "Travel with stop added" : "Event added", () => {
+    if (splitTarget && previous && createdIds.length) {
+      showToast("Stop added", () => {
+        void (async () => {
+          for (const activityId of createdIds) {
+            const removed = await fetch(`/api/trips/${tripId}/activities`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ operation: "delete", payload: { activityId, idempotencyKey: crypto.randomUUID() } }),
+            });
+            if (!removed.ok) throw new Error(((await removed.json()) as { error?: string }).error || "Unable to undo the travel stop.");
+          }
+          const restored = await fetch(`/api/trips/${tripId}/activities`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ operation: "update", payload: { activityId: previous.id, idempotencyKey: crypto.randomUUID(), change: previous } }),
+          });
+          if (!restored.ok) throw new Error(((await restored.json()) as { error?: string }).error || "Unable to restore the original travel.");
+          await load();
+        })().catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to undo the travel stop."));
+      });
+    } else if (undoId) showToast(previous ? "Event saved" : additionalActivities ? "Travel with stop added" : "Event added", () => {
       if (!previous && createdIds.length) {
         void Promise.all(createdIds.map((activityId) => fetch(`/api/trips/${tripId}/activities`, {
           method: "POST",
@@ -1015,6 +1073,11 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                       <button onClick={() => openEvent(item)}>
                         <Pencil size={13} /> Edit
                       </button>
+                      {item.type === "TRAVEL" && (
+                        <button onClick={() => openStop(item)} disabled={busy || !online}>
+                          <MapPin size={13} /> Add stop
+                        </button>
+                      )}
                       <button
                         onClick={() => void itemAction("duplicate", item)}
                       >
@@ -1043,7 +1106,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
           }}
         >
           <div className={`itinerary-sheet itinerary-modal ${closing ? "closing" : ""}`} role="dialog" aria-modal="true">
-            <header className="itinerary-modal-header"><h2>{panel === "menu" ? "Add" : editing ? `Edit ${form.type === "TRAVEL" ? "Travel" : form.type === "STAY" ? "Stay" : "Event"}` : `Add ${form.type === "TRAVEL" ? "Travel" : form.type === "STAY" ? "Stay" : "Event"}`}</h2><button className="sheet-close" onClick={closePanel} aria-label="Close"><X size={18} /></button></header>
+            <header className="itinerary-modal-header"><h2>{panel === "menu" ? "Add" : splitTarget ? "Add stop" : editing ? `Edit ${form.type === "TRAVEL" ? "Travel" : form.type === "STAY" ? "Stay" : "Event"}` : `Add ${form.type === "TRAVEL" ? "Travel" : form.type === "STAY" ? "Stay" : "Event"}`}</h2><button className="sheet-close" onClick={closePanel} aria-label="Close"><X size={18} /></button></header>
             {panel === "menu" && (
               <>
                 
@@ -1155,7 +1218,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                     <PlaceInput label="Origin" value={form.origin} onChange={(value) => setForm((old) => ({ ...old, origin: value, originLat: "", originLon: "", distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, origin: place.label, originLat: String(place.lat), originLon: String(place.lon), distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} />
                     <PlaceInput label="Destination" value={form.destination} onChange={(value) => setForm((old) => ({ ...old, destination: value, destinationLat: "", destinationLon: "", distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, destination: place.label, destinationLat: String(place.lat), destinationLon: String(place.lon), distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} />
                   </div>
-                  <label className="checkbox-row">
+                  {!splitTarget && <label className="checkbox-row">
                     <input
                       type="checkbox"
                       checked={form.stopEnabled}
@@ -1171,7 +1234,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                       }))}
                     />
                     Add a stop
-                  </label>
+                  </label>}
                   {form.stopEnabled && (
                     <PlaceInput
                       label="Stop location"
@@ -1256,6 +1319,8 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                 >
                   {busy
                     ? "Saving…"
+                    : splitTarget
+                      ? "Add stop"
                     : editing
                       ? "Save changes"
                       : `Add to Day ${selectedDay}`}

@@ -817,6 +817,142 @@ export async function createActivity(input: {
   return result;
 }
 
+export async function splitTravel(input: {
+  tripId: string;
+  activityId: string;
+  idempotencyKey: string;
+  activity: ActivityInput;
+  additionalActivities: ActivityInput[];
+}) {
+  const { user } = await member(input.tripId);
+  if (!db) throw new Error("Database is not configured");
+  const [stop, secondTravel] = input.additionalActivities;
+  if (
+    !stop ||
+    !secondTravel ||
+    input.activity.type !== "TRAVEL" ||
+    input.additionalActivities.length !== 2 ||
+    stop.type !== "CUSTOM" ||
+    secondTravel.type !== "TRAVEL" ||
+    !input.activity.endTime ||
+    stop.startTime !== input.activity.endTime ||
+    !stop.endTime ||
+    secondTravel.startTime !== stop.endTime ||
+    stop.durationMin !== 60
+  ) {
+    throw new Error("A travel stop needs a stoppage event and a second travel leg");
+  }
+  const result = await db.transaction(async (tx) => {
+    const claim = await claimMutation(tx, {
+      idempotencyKey: input.idempotencyKey,
+      tripId: input.tripId,
+      actorId: user.id,
+    });
+    if (claim.replay !== undefined) return claim.replay;
+    await bumpItineraryVersion(tx, input.tripId);
+    const [current] = await tx
+      .select()
+      .from(activities)
+      .where(and(
+        eq(activities.id, input.activityId),
+        eq(activities.tripId, input.tripId),
+        eq(activities.archived, false),
+      ))
+      .limit(1);
+    if (!current || current.type !== "TRAVEL") throw new Error("Travel activity not found");
+    const [day] = await tx
+      .select()
+      .from(itineraryDays)
+      .where(and(
+        eq(itineraryDays.id, current.dayId),
+        eq(itineraryDays.tripId, input.tripId),
+      ))
+      .limit(1);
+    if (!day || [input.activity, ...input.additionalActivities].some((activity) => activity.date !== day.date)) {
+      throw new Error("Travel stop must stay on the same itinerary day");
+    }
+    await ensureNoOverlap(
+      tx,
+      input.tripId,
+      day.id,
+      input.activity.startTime,
+      input.activity.endTime,
+      current.id,
+    );
+    const [updated] = await tx
+      .update(activities)
+      .set({
+        title: input.activity.title,
+        type: input.activity.type,
+        startTime: input.activity.startTime,
+        endTime: input.activity.endTime,
+        origin: input.activity.origin,
+        destination: input.activity.destination,
+        location: input.activity.location,
+        locationLat: input.activity.locationLat ?? null,
+        locationLon: input.activity.locationLon ?? null,
+        viaPoints: input.activity.viaPoints,
+        mapsUrl: buildMapsUrl(input.activity),
+        distanceKmMilli: input.activity.distanceKmMilli ?? null,
+        bikeId: input.activity.bikeId ?? current.bikeId,
+        notes: input.activity.notes,
+        commitment: input.activity.commitment ?? current.commitment,
+        durationMin: input.activity.durationMin ?? current.durationMin,
+        travelMode: input.activity.travelMode ?? current.travelMode,
+        status: input.activity.status ?? current.status,
+        movable: input.activity.movable ?? current.movable,
+        updatedAt: new Date(),
+      })
+      .where(eq(activities.id, current.id))
+      .returning();
+    await audit(tx, input.tripId, user.id, "updated", current.id, input.activity);
+
+    const createdActivities: (typeof activities.$inferSelect)[] = [];
+    for (const activity of input.additionalActivities) {
+      await ensureNoOverlap(
+        tx,
+        input.tripId,
+        day.id,
+        activity.startTime,
+        activity.endTime,
+      );
+      const [created] = await tx
+        .insert(activities)
+        .values({
+          tripId: input.tripId,
+          dayId: day.id,
+          type: activity.type,
+          title: activity.title,
+          startTime: activity.startTime,
+          endTime: activity.endTime,
+          origin: activity.origin,
+          destination: activity.destination,
+          location: activity.location,
+          locationLat: activity.locationLat,
+          locationLon: activity.locationLon,
+          viaPoints: activity.viaPoints,
+          mapsUrl: buildMapsUrl(activity),
+          distanceKmMilli: activity.distanceKmMilli,
+          bikeId: activity.bikeId ?? (activity.type === "TRAVEL" ? current.bikeId : undefined),
+          notes: activity.notes,
+          commitment: activity.commitment ?? current.commitment,
+          durationMin: activity.durationMin,
+          travelMode: activity.travelMode ?? current.travelMode,
+          status: activity.status ?? current.status,
+          movable: activity.movable ?? current.movable,
+        })
+        .returning();
+      createdActivities.push(created);
+      await audit(tx, input.tripId, user.id, "created", created.id, activity);
+    }
+    const payload = { activity: updated, activities: createdActivities };
+    await completeMutation(tx, input.idempotencyKey, payload);
+    return payload;
+  });
+  await invalidateTripCache(input.tripId);
+  return result;
+}
+
 export async function updateActivity(input: {
   tripId: string;
   activityId: string;
@@ -890,6 +1026,7 @@ export async function updateActivity(input: {
         timeWindow: input.change.timeWindow ?? current.timeWindow,
         durationMin: input.change.durationMin ?? current.durationMin,
         travelMode: input.change.travelMode ?? current.travelMode,
+        distanceKmMilli: input.change.distanceKmMilli ?? current.distanceKmMilli,
         stayNights: input.change.stayNights ?? current.stayNights,
         status: input.change.status ?? current.status,
         movable:
