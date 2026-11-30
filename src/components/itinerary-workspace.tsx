@@ -70,9 +70,31 @@ const initialForm = {
   originLon: "",
   destinationLat: "",
   destinationLon: "",
+  stopEnabled: false,
+  stopLocation: "",
+  stopLat: "",
+  stopLon: "",
+  firstDistanceKm: "",
+  secondDistanceKm: "",
+  durationMinutes: "",
+  firstDurationMinutes: "",
+  secondDurationMinutes: "",
 };
 
 type Place = { label: string; lat: number; lon: number };
+type RouteResult = { distanceKm: number; durationMinutes: number | null };
+
+async function calculateRoute(origin: string | { lat: number; lon: number }, destination: string | { lat: number; lon: number }, signal?: AbortSignal): Promise<RouteResult> {
+  const response = await fetch("/api/geoapify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({ origin, destination, mode: "motorcycle" }),
+  });
+  const body = await response.json() as RouteResult & { error?: string };
+  if (!response.ok || !body.distanceKm) throw new Error(body.error || "Unable to calculate route");
+  return body;
+}
 
 function readCachedItinerary(tripId: string) {
   if (typeof window === "undefined") return null;
@@ -90,10 +112,17 @@ function travelDurationMinutes(distanceKm: number) {
   return Math.max(1, Math.ceil(distanceKm) + Math.floor(distanceKm / 100) * 20);
 }
 
-function travelArrival(startTime: string, distanceKm: number) {
+function travelArrival(startTime: string, distanceKm: number, durationMinutes?: number) {
   const start = minutes(startTime) || 0;
-  const rounded = Math.max(30, Math.round((start + travelDurationMinutes(distanceKm)) / 30) * 30);
+  const duration = durationMinutes || travelDurationMinutes(distanceKm);
+  const rounded = Math.max(30, Math.round((start + duration) / 30) * 30);
   return { time: hhmm(rounded % (24 * 60)), dayOffset: Math.floor(rounded / (24 * 60)) };
+}
+
+function addMinutesToTime(startTime: string, durationMinutes: number) {
+  const total = (minutes(startTime) || 0) + durationMinutes;
+  const rounded = Math.round(total / 30) * 30;
+  return hhmm(rounded % (24 * 60));
 }
 
 function PlaceInput({ label, value, context, onChange, onSelect }: { label: string; value: string; context?: string; onChange: (value: string) => void; onSelect: (place: Place) => void }) {
@@ -508,30 +537,56 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   useEffect(() => { if (!panel) return; const previous = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = previous; }; }, [panel]);
   useEffect(() => {
     if (panel !== "event" || form.type !== "TRAVEL" || !form.origin.trim() || !form.destination.trim()) {
-      if (form.type !== "TRAVEL") setRouteStatus("idle");
+      setRouteStatus("idle");
+      return;
+    }
+    if (form.stopEnabled && !form.stopLocation.trim()) {
+      setRouteStatus("idle");
       return;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setRouteStatus("loading");
-      fetch("/api/geoapify", { method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({
-        origin: form.originLat ? { lat: Number(form.originLat), lon: Number(form.originLon) } : form.origin,
-        destination: form.destinationLat ? { lat: Number(form.destinationLat), lon: Number(form.destinationLon) } : form.destination,
-        mode: "motorcycle",
-      }) }).then(async (response) => {
-        const body = await response.json() as { distanceKm?: number };
-        if (!response.ok || !body.distanceKm) throw new Error("No route");
-        setForm((old) => ({ ...old, distanceKm: String(body.distanceKm) }));
+      const origin = form.originLat ? { lat: Number(form.originLat), lon: Number(form.originLon) } : form.origin;
+      const destination = form.destinationLat ? { lat: Number(form.destinationLat), lon: Number(form.destinationLon) } : form.destination;
+      const stop = form.stopLat ? { lat: Number(form.stopLat), lon: Number(form.stopLon) } : form.stopLocation;
+      const request = form.stopEnabled
+        ? Promise.all([calculateRoute(origin, stop, controller.signal), calculateRoute(stop, destination, controller.signal)])
+        : calculateRoute(origin, destination, controller.signal).then((route) => [route]);
+      request.then((routes) => {
+        const distanceKm = routes.reduce((sum, route) => sum + route.distanceKm, 0);
+        setForm((old) => ({
+          ...old,
+          distanceKm: String(distanceKm),
+          firstDistanceKm: form.stopEnabled ? String(routes[0]?.distanceKm || "") : "",
+          secondDistanceKm: form.stopEnabled ? String(routes[1]?.distanceKm || "") : "",
+          durationMinutes: form.stopEnabled ? "" : String(routes[0]?.durationMinutes || ""),
+          firstDurationMinutes: form.stopEnabled ? String(routes[0]?.durationMinutes || "") : "",
+          secondDurationMinutes: form.stopEnabled ? String(routes[1]?.durationMinutes || "") : "",
+        }));
         setRouteStatus("ready");
       }).catch(() => { if (!controller.signal.aborted) setRouteStatus("error"); });
     }, 360);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [panel, form.type, form.origin, form.destination, form.originLat, form.originLon, form.destinationLat, form.destinationLon]);
+  }, [panel, form.type, form.origin, form.destination, form.originLat, form.originLon, form.destinationLat, form.destinationLon, form.stopEnabled, form.stopLocation, form.stopLat, form.stopLon]);
   useEffect(() => {
     if (panel !== "event" || form.type !== "TRAVEL" || !form.distanceKm || !form.startTime) return;
-    const nextEnd = travelArrival(form.startTime, Number(form.distanceKm)).time;
+    const nextEnd = form.stopEnabled && form.firstDistanceKm && form.secondDistanceKm
+      ? travelArrival(
+          addMinutesToTime(
+            travelArrival(
+              form.startTime,
+              Number(form.firstDistanceKm),
+              Number(form.firstDurationMinutes) || undefined,
+            ).time,
+            60,
+          ),
+          Number(form.secondDistanceKm),
+          Number(form.secondDurationMinutes) || undefined,
+        ).time
+      : travelArrival(form.startTime, Number(form.distanceKm), Number(form.durationMinutes) || undefined).time;
     if (form.endTime !== nextEnd) setForm((old) => ({ ...old, endTime: nextEnd }));
-  }, [panel, form.type, form.distanceKm, form.startTime, form.endTime]);
+  }, [panel, form.type, form.distanceKm, form.startTime, form.endTime, form.stopEnabled, form.firstDistanceKm, form.secondDistanceKm, form.durationMinutes, form.firstDurationMinutes, form.secondDurationMinutes]);
   function openEvent(item?: Activity, start?: number, end?: number) {
     if (!online) return;
     if (item) {
@@ -580,47 +635,89 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
     setForm((old) => ({ ...old, [key]: value }));
   }
   async function saveEvent() {
-    if ((!form.title && form.type !== "STAY") || !form.date) return;
-    let routeDistance = form.distanceKm;
-    if (form.type === "TRAVEL" && form.origin && form.destination && !form.distanceKm) {
-      try {
-        const route = await fetch("/api/geoapify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: form.originLat ? { lat: Number(form.originLat), lon: Number(form.originLon) } : form.origin, destination: form.destinationLat ? { lat: Number(form.destinationLat), lon: Number(form.destinationLon) } : form.destination, mode: "motorcycle" }) });
-        const body = await route.json() as { distanceKm?: number; error?: string };
-        if (!route.ok || !body.distanceKm) throw new Error(body.error || "Unable to calculate route");
-        routeDistance = String(body.distanceKm);
-        update("distanceKm", routeDistance);
-      } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to calculate route"); return; }
+    if (!form.date || (form.type === "TRAVEL"
+      ? !form.origin.trim() || !form.destination.trim() || (form.stopEnabled && !form.stopLocation.trim())
+      : form.type !== "STAY" && !form.title && !form.location)) return;
+    if (form.type === "TRAVEL" && form.stopEnabled && !form.startTime) {
+      setError("Set a start time to add a stop to this travel.");
+      return;
     }
+    setBusy(true);
+    setError("");
+    let routeDistance = form.distanceKm;
+    let directDuration = Number(form.durationMinutes) || undefined;
+    let firstRoute: RouteResult | undefined;
+    let secondRoute: RouteResult | undefined;
+    if (form.type === "TRAVEL" && form.stopEnabled) {
+      try {
+        const origin = form.originLat ? { lat: Number(form.originLat), lon: Number(form.originLon) } : form.origin;
+        const stop = form.stopLat ? { lat: Number(form.stopLat), lon: Number(form.stopLon) } : form.stopLocation;
+        const destination = form.destinationLat ? { lat: Number(form.destinationLat), lon: Number(form.destinationLon) } : form.destination;
+        [firstRoute, secondRoute] = await Promise.all([
+          calculateRoute(origin, stop),
+          calculateRoute(stop, destination),
+        ]);
+        routeDistance = String(firstRoute.distanceKm + secondRoute.distanceKm);
+        update("distanceKm", routeDistance);
+        update("firstDistanceKm", String(firstRoute.distanceKm));
+        update("secondDistanceKm", String(secondRoute.distanceKm));
+      } catch (caught) {
+        setBusy(false);
+        setError(caught instanceof Error ? caught.message : "Unable to calculate the route through your stop.");
+        return;
+      }
+    } else if (form.type === "TRAVEL" && !routeDistance) {
+      try {
+        const route = await calculateRoute(
+          form.originLat ? { lat: Number(form.originLat), lon: Number(form.originLon) } : form.origin,
+          form.destinationLat ? { lat: Number(form.destinationLat), lon: Number(form.destinationLon) } : form.destination,
+        );
+        routeDistance = String(route.distanceKm);
+        directDuration = route.durationMinutes || undefined;
+        update("distanceKm", routeDistance);
+        update("durationMinutes", String(route.durationMinutes || ""));
+      } catch (caught) {
+        setBusy(false);
+        setError(caught instanceof Error ? caught.message : "Unable to calculate route");
+        return;
+      }
+    }
+    const firstArrival = firstRoute && form.startTime
+      ? travelArrival(form.startTime, firstRoute.distanceKm, firstRoute.durationMinutes || undefined)
+      : undefined;
+    const stopEndTime = firstArrival ? addMinutesToTime(firstArrival.time, 60) : undefined;
+    const secondArrival = secondRoute && stopEndTime
+      ? travelArrival(stopEndTime, secondRoute.distanceKm, secondRoute.durationMinutes || undefined)
+      : undefined;
+    const effectiveEndTime = secondArrival?.time || (form.type === "TRAVEL" && form.startTime && routeDistance
+      ? travelArrival(form.startTime, Number(routeDistance), directDuration).time
+      : form.endTime);
+    if (effectiveEndTime !== form.endTime) update("endTime", effectiveEndTime);
     const dayNumber =
       days.find((item) => item.date === form.date)?.dayNumber || selectedDay;
     const clash = conflict(
       activities.filter((item) => item.dayNumber === dayNumber),
       form.startTime,
-      form.endTime,
+      effectiveEndTime,
       editing?.id,
     );
     if (clash) {
+      setBusy(false);
       setConflictTarget(clash); setPanel("conflict"); setError(""); return;
-      if (clash) {
-      setError(
-        // @ts-expect-error narrowed by the surrounding legacy branch
-        `Overlaps ${clash.title} (${timeLabel(clash.startTime)}–${timeLabel(clash.endTime)}). Choose another time.`,
-      );
-      return; }
     }
-    setBusy(true);
-    setError("");
-    const activity = {
+    let activity = {
       type: (form.type === "BREAK" ? "CUSTOM" : form.type) as
         "TRAVEL" | "STAY" | "EXPLORATION" | "CUSTOM",
-      title: form.title || form.location || "Custom event",
+      title: form.type === "TRAVEL"
+        ? `${form.origin} to ${form.destination}`
+        : form.title || form.location || "Custom event",
       date: form.date,
       startTime: form.startTime || undefined,
-      endTime: form.endTime || undefined,
-      location: form.location || form.title || undefined,
+      endTime: effectiveEndTime || undefined,
+      location: form.type === "TRAVEL" ? form.destination || undefined : form.location || form.title || undefined,
       locationLat: form.locationLat ? Number(form.locationLat) : undefined,
       locationLon: form.locationLon ? Number(form.locationLon) : undefined,
-      mapsUrl: (form.location || form.title)
+      mapsUrl: form.type !== "TRAVEL" && (form.location || form.title)
         ? form.locationLat
           ? undefined
           : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.location || form.title)}`
@@ -637,6 +734,47 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
       stayNights: form.type === "STAY" ? Number(form.nights) || 1 : undefined,
       status: form.status as "planned" | "done" | "skipped",
     };
+    const additionalActivities = firstRoute && secondRoute && firstArrival && stopEndTime
+      ? [
+          {
+            ...activity,
+            type: "CUSTOM" as const,
+            title: `${form.stopLocation} Stoppage`,
+            startTime: firstArrival.time,
+            endTime: stopEndTime,
+            location: form.stopLocation,
+            locationLat: form.stopLat ? Number(form.stopLat) : undefined,
+            locationLon: form.stopLon ? Number(form.stopLon) : undefined,
+            origin: undefined,
+            destination: undefined,
+            mapsUrl: form.stopLat ? undefined : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.stopLocation)}`,
+            distanceKmMilli: undefined,
+            durationMin: 60,
+          },
+          {
+            ...activity,
+            title: `${form.stopLocation} to ${form.destination}`,
+            startTime: stopEndTime,
+            endTime: secondArrival?.time,
+            origin: form.stopLocation,
+            destination: form.destination,
+            location: form.destination,
+            distanceKmMilli: Math.round(secondRoute.distanceKm * 1000),
+          },
+        ]
+      : undefined;
+    if (firstRoute && firstArrival) {
+      activity = {
+        ...activity,
+        title: `${form.origin} to ${form.stopLocation}`,
+        endTime: firstArrival.time,
+        destination: form.stopLocation,
+        location: form.stopLocation,
+        locationLat: form.stopLat ? Number(form.stopLat) : undefined,
+        locationLon: form.stopLon ? Number(form.stopLon) : undefined,
+        distanceKmMilli: Math.round(firstRoute.distanceKm * 1000),
+      };
+    }
     const previous = editing;
     const response = await fetch(`/api/trips/${tripId}/activities`, {
       method: "POST",
@@ -649,21 +787,32 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
               idempotencyKey: crypto.randomUUID(),
               change: activity,
             }
-          : { idempotencyKey: crypto.randomUUID(), activity },
+          : { idempotencyKey: crypto.randomUUID(), activity, additionalActivities },
       }),
     });
-    const body = (await response.json()) as { error?: string; id?: string };
+    const body = (await response.json()) as { error?: string; id?: string; activities?: { id: string }[] };
     setBusy(false);
     if (!response.ok) {
       setError(body.error || "Couldn't save. Your entry is kept.");
       return;
     }
-    const undoId = previous?.id || body.id;
+    const createdIds = body.activities?.map((item) => item.id) || [];
+    const undoId = previous?.id || body.id || createdIds[0];
     if (undoId) {
       setHighlightedId(undoId);
       window.setTimeout(() => setHighlightedId(undefined), 700);
     }
-    if (undoId) showToast(previous ? "Event saved" : "Event added", () => { void fetch(`/api/trips/${tripId}/activities`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: previous ? "update" : "delete", payload: previous ? { activityId: undoId, idempotencyKey: crypto.randomUUID(), change: previous } : { activityId: undoId, idempotencyKey: crypto.randomUUID() } }) }).then(() => load()); });
+    if (undoId) showToast(previous ? "Event saved" : additionalActivities ? "Travel with stop added" : "Event added", () => {
+      if (!previous && createdIds.length) {
+        void Promise.all(createdIds.map((activityId) => fetch(`/api/trips/${tripId}/activities`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ operation: "delete", payload: { activityId, idempotencyKey: crypto.randomUUID() } }),
+        }))).then(() => load());
+        return;
+      }
+      void fetch(`/api/trips/${tripId}/activities`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: previous ? "update" : "delete", payload: previous ? { activityId: undoId, idempotencyKey: crypto.randomUUID(), change: previous } : { activityId: undoId, idempotencyKey: crypto.randomUUID() } }) }).then(() => load());
+    });
     closePanel();
     await load(true);
   }
@@ -745,7 +894,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   }
   if (!ready) return <LoadingScreen inline label="Loading your itinerary" />;
   const travelArrivalInfo = form.type === "TRAVEL" && form.distanceKm && form.startTime
-    ? travelArrival(form.startTime, Number(form.distanceKm))
+    ? travelArrival(form.startTime, Number(form.distanceKm), Number(form.durationMinutes) || undefined)
     : null;
   return (
     <section className="new-itinerary rise-in">
@@ -1003,9 +1152,50 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                 {form.type === "TRAVEL" && (
                   <>
                   <div className="form-grid travel-places">
-                    <PlaceInput label="Origin" value={form.origin} onChange={(value) => setForm((old) => ({ ...old, origin: value, originLat: "", originLon: "", distanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, origin: place.label, originLat: String(place.lat), originLon: String(place.lon), distanceKm: "" }))} />
-                    <PlaceInput label="Destination" value={form.destination} onChange={(value) => setForm((old) => ({ ...old, destination: value, destinationLat: "", destinationLon: "", distanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, destination: place.label, destinationLat: String(place.lat), destinationLon: String(place.lon), distanceKm: "" }))} />
+                    <PlaceInput label="Origin" value={form.origin} onChange={(value) => setForm((old) => ({ ...old, origin: value, originLat: "", originLon: "", distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, origin: place.label, originLat: String(place.lat), originLon: String(place.lon), distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} />
+                    <PlaceInput label="Destination" value={form.destination} onChange={(value) => setForm((old) => ({ ...old, destination: value, destinationLat: "", destinationLon: "", distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} onSelect={(place) => setForm((old) => ({ ...old, destination: place.label, destinationLat: String(place.lat), destinationLon: String(place.lon), distanceKm: "", firstDistanceKm: "", secondDistanceKm: "" }))} />
                   </div>
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={form.stopEnabled}
+                      onChange={(event) => setForm((old) => ({
+                        ...old,
+                        stopEnabled: event.target.checked,
+                        stopLocation: event.target.checked ? old.stopLocation : "",
+                        stopLat: event.target.checked ? old.stopLat : "",
+                        stopLon: event.target.checked ? old.stopLon : "",
+                        distanceKm: "",
+                        firstDistanceKm: "",
+                        secondDistanceKm: "",
+                      }))}
+                    />
+                    Add a stop
+                  </label>
+                  {form.stopEnabled && (
+                    <PlaceInput
+                      label="Stop location"
+                      value={form.stopLocation}
+                      onChange={(value) => setForm((old) => ({
+                        ...old,
+                        stopLocation: value,
+                        stopLat: "",
+                        stopLon: "",
+                        distanceKm: "",
+                        firstDistanceKm: "",
+                        secondDistanceKm: "",
+                      }))}
+                      onSelect={(place) => setForm((old) => ({
+                        ...old,
+                        stopLocation: place.label,
+                        stopLat: String(place.lat),
+                        stopLon: String(place.lon),
+                        distanceKm: "",
+                        firstDistanceKm: "",
+                        secondDistanceKm: "",
+                      }))}
+                    />
+                  )}
                   <div className="form-grid travel-times"><label>Start time<input type="time" value={form.startTime} onChange={(e) => update("startTime", e.target.value)} /></label><label>End time<input type="time" value={form.endTime} readOnly aria-readonly="true" />{travelArrivalInfo?.dayOffset ? <small className="travel-day-note">Day {selectedDay + travelArrivalInfo.dayOffset}</small> : null}</label></div>
                   </>
                 )}
@@ -1059,7 +1249,9 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                 {dayProposal && <p className="fit-note">Review the proposed before/after change, then apply it.</p>}
                 <button
                   className="primary-action"
-                  disabled={(form.type !== "STAY" && !form.title && !form.location) || busy || (form.type === "TRAVEL" && (!form.origin || !form.destination))}
+                  disabled={busy || (form.type === "TRAVEL"
+                    ? !form.origin.trim() || !form.destination.trim() || (form.stopEnabled && !form.stopLocation.trim())
+                    : form.type !== "STAY" && !form.title && !form.location)}
                   onClick={() => void saveEvent()}
                 >
                   {busy
