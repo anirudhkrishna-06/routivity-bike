@@ -520,7 +520,7 @@ export function AppShell({ user, trips, initialTripId, initialView }: Props) {
         ) : active === "Trip Now" ? (
           <TripNowDashboard tripId={selectedTrip.id} onOpenExpenses={openExpenses} />
         ) : active === "Itinerary" ? (
-          <ItineraryWorkspace tripId={selectedTrip.id} />
+          <ItineraryWorkspace tripId={selectedTrip.id} tripTimezone={selectedTrip.timezone} />
         ) : active === "Budget" ? (
           <>
             <BudgetWorkspace tripId={selectedTrip.id} trip={selectedTrip} onAddExpense={() => openExpenses()} />

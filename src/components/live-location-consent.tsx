@@ -48,7 +48,7 @@ export function LiveLocationConsent({ compact = false, tripId, tripStartDate, tr
       setState(error.code === 1 ? "denied" : "unknown");
       requestInFlight.current = false;
       setBusy(false);
-    }, { enableHighAccuracy: false, maximumAge: 15000, timeout: 10000 });
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }, [tripHasStarted, tripId]);
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function LiveLocationConsent({ compact = false, tripId, tripStartDate, tr
       return;
     }
     if (tripId) { stamp(); return; }
-    setBusy(true); navigator.geolocation.getCurrentPosition(() => { locationPermissionGranted.current = true; setState("granted"); setBusy(false); }, (error) => { locationPermissionGranted.current = error.code !== 1; setState(error.code === 1 ? "denied" : "unknown"); setBusy(false); }, { enableHighAccuracy: false, maximumAge: 15000, timeout: 10000 });
+    setBusy(true); navigator.geolocation.getCurrentPosition(() => { locationPermissionGranted.current = true; setState("granted"); setBusy(false); }, (error) => { locationPermissionGranted.current = error.code !== 1; setState(error.code === 1 ? "denied" : "unknown"); setBusy(false); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
 
   if (state === "checking" || state === "granted") return null;

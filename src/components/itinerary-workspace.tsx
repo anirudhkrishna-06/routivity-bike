@@ -108,6 +108,11 @@ function readCachedItinerary(tripId: string) {
   }
 }
 
+function currentDayNumber(days: ItineraryDay[], timeZone: string) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  return days.find((item) => item.date === today)?.dayNumber || days[0]?.dayNumber || 1;
+}
+
 function travelDurationMinutes(distanceKm: number) {
   return Math.max(1, Math.ceil(distanceKm) + Math.floor(distanceKm / 100) * 20);
 }
@@ -380,10 +385,10 @@ export function TravelInsights({ item, active }: { item: { notes?: string | null
   );
 }
 
-export function ItineraryWorkspace({ tripId }: { tripId: string }) {
+export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; tripTimezone: string }) {
   const [activities, setActivities] = useState<Activity[]>(() => readCachedItinerary(tripId)?.activities || []);
   const [days, setDays] = useState<ItineraryDay[]>(() => readCachedItinerary(tripId)?.days || []);
-  const [selectedDay, setSelectedDay] = useState(1);
+  const [selectedDay, setSelectedDay] = useState(() => currentDayNumber(readCachedItinerary(tripId)?.days || [], tripTimezone));
   const [expanded, setExpanded] = useState<string>();
   const [panel, setPanel] = useState<Panel>(null);
   const [editing, setEditing] = useState<Activity>();
@@ -467,8 +472,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
       setActivities(body.activities || []);
       setDays(body.days || []);
       if (!preserveSelectedDay) {
-        const today = new Date().toISOString().slice(0, 10);
-        setSelectedDay((body.days || []).find((item) => item.date === today)?.dayNumber || body.days?.[0]?.dayNumber || 1);
+        setSelectedDay(currentDayNumber(body.days || [], tripTimezone));
       }
       setMessage("Look out for the plan below!");
       setReady(true);
