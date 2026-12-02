@@ -482,19 +482,23 @@
 }
 
 .lively-primary-action:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.62;
 }
 
-.lively-primary-action:disabled svg {
+.lively-primary-action[aria-busy="true"] {
+  cursor: wait;
+}
+
+.lively-primary-action[aria-busy="true"] svg {
   display: none;
 }
 
-.lively-primary-action:disabled span {
+.lively-primary-action[aria-busy="true"] span {
   font-size: 0;
 }
 
-.lively-primary-action:disabled span::after {
+.lively-primary-action[aria-busy="true"] span::after {
   content: "";
   display: block;
   width: 12px;

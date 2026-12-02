@@ -300,6 +300,7 @@ export function LivelyContainer({
           <button
             className="lively-primary-action"
             disabled={mutation === state.activity.id}
+            aria-busy={mutation === state.activity.id}
             onClick={onDone}
           >
             <Check size={16} />
@@ -311,6 +312,7 @@ export function LivelyContainer({
           <button
             className="lively-primary-action"
             disabled={mutation === state.activity.id}
+            aria-busy={mutation === state.activity.id}
             onClick={onDone}
           >
             <Check size={16} />
@@ -322,6 +324,7 @@ export function LivelyContainer({
           <button
             className="lively-primary-action lively-stay-action"
             disabled={mutation === stay.id || stay.status === "done"}
+            aria-busy={mutation === stay.id}
             onClick={() => onStayDone(stay.id, "Settled in")}
           >
             <Check size={16} />
