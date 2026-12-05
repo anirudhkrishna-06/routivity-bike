@@ -4,6 +4,38 @@
   padding: 24px 18px 120px;
   color: #19231d;
 }
+.itinerary-sync-bar {
+  position: fixed;
+  z-index: 1001;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: visible;
+  background: #dce8dc;
+  pointer-events: none;
+}
+.itinerary-sync-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28%;
+  background: #285f48;
+  animation: itinerary-sync-progress 1.15s ease-in-out infinite;
+}
+.itinerary-sync-bar span {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  padding: 6px 9px;
+  border: 1px solid #dce8dc;
+  border-radius: 20px;
+  background: #fffefa;
+  color: #285f48;
+  box-shadow: 0 3px 12px #19231d12;
+  font-size: 10px;
+  font-weight: 700;
+}
 .itinerary-top,
 .day-header,
 .trip-strip {
@@ -51,16 +83,20 @@
   overflow: auto;
   padding: 16px 0 8px;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
 }
 .day-chip {
   flex: 0 0 100px;
   min-height: 74px;
+  scroll-snap-align: start;
   text-align: left;
   padding: 10px;
   border: 1px solid #dfe5dc;
   border-radius: 14px;
   background: #fffefa;
   color: #47534b;
+  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 .day-chip small,
 .day-chip b,
@@ -521,6 +557,16 @@
     animation: none;
     transition: none;
   }
+  .itinerary-sync-bar::before {
+    animation: none;
+    width: 100%;
+  }
+  .day-rail {
+    scroll-behavior: auto;
+  }
+  .day-chip {
+    transition: none;
+  }
 }
 
 .add-options button:hover,.add-options button:focus-visible{border-color:#8ab69a;background:#eaf4ec;transform:translateY(-1px)}
@@ -656,6 +702,7 @@
 .app.dark .travel-points li { color: #b8c8bc; }
 .app.dark .travel-metric strong { color: #bde2c5; }
 @keyframes itinerary-overlay-in{from{opacity:0}to{opacity:1}}@keyframes itinerary-overlay-out{from{opacity:1}to{opacity:0}}@keyframes itinerary-sheet-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}@keyframes itinerary-sheet-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(10px) scale(.98)}}@keyframes place-menu-in{from{opacity:0;transform:translateY(-5px) scaleY(.96)}to{opacity:1;transform:none}}@keyframes place-spin{to{transform:rotate(360deg)}}
+@keyframes itinerary-sync-progress{0%{transform:translateX(-110%)}50%{transform:translateX(140%)}100%{transform:translateX(380%)}}
 .itinerary-overlay.closing{animation:itinerary-overlay-out .22s ease both}.itinerary-sheet.closing{animation:itinerary-sheet-out .22s cubic-bezier(.22,1,.36,1) both}.timeline-event.just-added{animation:timeline-event-added .55s cubic-bezier(.22,1,.36,1) both}@keyframes timeline-event-added{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @media (min-width: 1024px) {
   .itinerary-sheet {

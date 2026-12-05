@@ -207,7 +207,7 @@ export function AnalyticsWorkspace({
                       <i className="expected-bar" style={{ width: `${Math.min(100, expected / chartMaximum * 100)}%` }} />
                       <i className={`actual-bar ${actual > expected && expected > 0 ? "over" : ""}`} style={{ width: `${Math.min(100, actual / chartMaximum * 100)}%` }} />
                     </span>
-                    <span className="spending-day-value"><b>{money(actual)}</b><small>of {money(expected)}</small></span>
+                    <span className="spending-day-value"><b>{money(actual)}</b>{expected > 0 && <small>of {money(expected)}</small>}</span>
                   </button>
                 );
               })}
@@ -235,8 +235,8 @@ export function AnalyticsWorkspace({
                       <span className={`category-status ${status.toLowerCase().replaceAll(" ", "-")}`}>{status}</span>
                     </div>
                     <div className="category-analysis-values">
-                      <span><small>Today</small><b>{money(row.actual)}</b><em>of {money(row.expected)}</em></span>
-                      <span><small>Cumulative</small><b>{money(row.cumulative.actual)}</b><em>of {money(row.cumulative.expected)}</em></span>
+                      <span><small>Today</small><b>{money(row.actual)}</b>{row.expected > 0 && <em>of {money(row.expected)}</em>}</span>
+                      <span><small>Cumulative</small><b>{money(row.cumulative.actual)}</b>{row.cumulative.expected > 0 && <em>of {money(row.cumulative.expected)}</em>}</span>
                       <span className="category-percent"><small>Budget used</small><b>{row.percent === null ? "—" : `${row.percent}%`}</b></span>
                     </div>
                     <i className="category-meter"><em className={status.toLowerCase().replaceAll(" ", "-")} style={{ width: `${Math.min(100, row.percent || 0)}%` }} /></i>

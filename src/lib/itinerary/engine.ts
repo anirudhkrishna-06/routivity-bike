@@ -50,10 +50,10 @@ export function dayDestination(
   activities: ItineraryActivity[],
   previous?: string,
 ) {
-  if (day.location) return day.location;
   const items = activities.filter((a) => a.dayNumber === day.dayNumber);
   return (
     items.findLast((a) => a.type === "TRAVEL" && a.destination)?.destination ||
+    day.location ||
     items.find((a) => a.type === "STAY" && a.location)?.location ||
     items.find((a) => a.location)?.location ||
     previous ||

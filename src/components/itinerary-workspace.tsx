@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CalendarPlus,
@@ -134,8 +134,9 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
   const [results, setResults] = useState<Place[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
-  const selectedValue = useRef("");
+  const [selectedValue, setSelectedValue] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const resultsId = useId();
 
   // Close dropdown when touching or clicking anywhere outside
   useEffect(() => {
@@ -159,7 +160,7 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
   }, [open]);
 
   useEffect(() => {
-    if (selectedValue.current === value) {
+    if (selectedValue === value) {
       setResults([]);
       setLoading(false);
       setOpen(false);
@@ -181,10 +182,10 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
         .finally(() => { if (!controller.signal.aborted) { setLoading(false); setOpen(true); } });
     }, 280);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [value, context]);
+  }, [value, context, selectedValue]);
 
   function handleUseManual() {
-    selectedValue.current = value;
+    setSelectedValue(value);
     setResults([]);
     setLoading(false);
     setOpen(false);
@@ -197,6 +198,7 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
         <span className="place-input-wrap">
           <input
             role="combobox"
+            aria-controls={resultsId}
             aria-expanded={open && results.length > 0}
             value={value}
             autoComplete="off"
@@ -209,7 +211,7 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
               }
             }}
             onChange={(event) => {
-              selectedValue.current = "";
+              setSelectedValue("");
               onChange(event.target.value);
               setOpen(true);
             }}
@@ -218,15 +220,16 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
         </span>
       </label>
       {open && results.length > 0 && (
-        <div className="place-results" role="listbox">
+        <div className="place-results" id={resultsId} role="listbox">
           {results.map((place) => (
             <button
               type="button"
               role="option"
+              aria-selected={selectedValue === place.label}
               key={`${place.label}-${place.lat}`}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                selectedValue.current = place.label;
+                setSelectedValue(place.label);
                 setResults([]);
                 setLoading(false);
                 setOpen(false);
@@ -248,7 +251,7 @@ function PlaceInput({ label, value, context, onChange, onSelect }: { label: stri
           )}
         </div>
       )}
-      {open && !loading && value.trim().length >= 2 && results.length === 0 && !selectedValue.current && (
+      {open && !loading && value.trim().length >= 2 && results.length === 0 && !selectedValue && (
         <div className="place-results place-empty">
           <span>No exact location found</span>
           <button
@@ -398,6 +401,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
   const [message, setMessage] = useState("");
   const [ready, setReady] = useState(() => Boolean(readCachedItinerary(tripId)));
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [routeStatus, setRouteStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [online, setOnline] = useState(true);
   const [sideTitle, setSideTitle] = useState("");
@@ -419,6 +423,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
   const [highlightedId, setHighlightedId] = useState<string>();
   const cacheKey = `routivity-itinerary-${tripId}`;
   const etagRef = useRef<string | undefined>(undefined);
+  const optimisticMutationRef = useRef(false);
   const day = days.find((item) => item.dayNumber === selectedDay) || days[0];
   const items = useMemo(
     () =>
@@ -431,13 +436,13 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
         ),
     [activities, selectedDay],
   );
-  const destination = day
-    ? cityLabel(dayDestination(
-        day,
-        activities,
-        days.find((item) => item.dayNumber === selectedDay - 1)?.location ?? undefined,
-      ))
-    : "";
+  const dayLocations = useMemo(() => {
+    return days.reduce<Array<{ dayNumber: number; location: string }>>((locations, item) => {
+      const location = cityLabel(dayDestination(item, activities, locations.at(-1)?.location));
+      return [...locations, { dayNumber: item.dayNumber, location }];
+    }, []);
+  }, [days, activities]);
+  const destination = dayLocations.find((item) => item.dayNumber === selectedDay)?.location || "";
   const windows = useMemo(() => freeWindows(items), [items]);
   const suggestions = useMemo(
     () => suggestSlots(items, Number(sideDuration) || 60, sidePreference),
@@ -451,12 +456,13 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
     setClosing(true);
     window.setTimeout(() => { setPanel(null); setClosing(false); setSplitTarget(undefined); }, 220);
   }
-  async function load(preserveSelectedDay = false) {
+  async function load(preserveSelectedDay = false, allowOptimisticMutation = false) {
     try {
       const response = await fetch(`/api/trips/${tripId}/activities`, {
         cache: "no-store",
         headers: etagRef.current ? { "If-None-Match": etagRef.current } : undefined,
       });
+      if (optimisticMutationRef.current && !allowOptimisticMutation) return;
       if (response.status === 304) {
         setReady(true);
         return;
@@ -489,6 +495,11 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
         channel.close();
       }
     } catch (caught) {
+      if (allowOptimisticMutation) {
+        setMessage(caught instanceof Error ? `Saved changes. ${caught.message}` : "Saved changes. Couldn't refresh the itinerary.");
+        setReady(true);
+        return;
+      }
       const cached = window.localStorage.getItem(cacheKey);
       if (cached) {
         try {
@@ -531,6 +542,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
     if (!("BroadcastChannel" in window)) return;
     const channel = new BroadcastChannel(`routivity-itinerary-${tripId}`);
     channel.onmessage = (event) => {
+      if (optimisticMutationRef.current) return;
       const value = event.data as { activities?: Activity[]; days?: ItineraryDay[]; etag?: string };
       if (!value.activities || !value.days) return;
       setActivities(value.activities);
@@ -632,7 +644,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
         startTime: hhmm(from),
         endTime: hhmm(end ?? from + 60),
         location: "",
-        origin: days.find((candidate) => candidate.dayNumber === selectedDay - 1)?.location || days[0]?.location || "",
+        origin: dayLocations.find((candidate) => candidate.dayNumber === selectedDay - 1)?.location || dayLocations[0]?.location || "",
       });
     }
     setError("");
@@ -811,30 +823,62 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
       return;
     }
     const previous = editing;
-    const response = await fetch(`/api/trips/${tripId}/activities`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        operation: splitTarget ? "split" : editing ? "update" : "create",
-        payload: splitTarget
-          ? {
-              activityId: splitTarget.id,
-              idempotencyKey: crypto.randomUUID(),
-              activity,
-              additionalActivities,
-            }
-          : editing
-          ? {
-              activityId: editing.id,
-              idempotencyKey: crypto.randomUUID(),
-              change: activity,
-            }
-          : { idempotencyKey: crypto.randomUUID(), activity, additionalActivities },
-      }),
-    });
-    const body = (await response.json()) as { error?: string; id?: string; activity?: { id: string }; activities?: { id: string }[] };
+    const optimisticEdit = previous && !splitTarget;
+    if (optimisticEdit) {
+      const updatedActivity = {
+        ...previous,
+        ...activity,
+        id: previous.id,
+        dayNumber,
+        sortOrder: previous.sortOrder,
+      } satisfies Activity;
+      setActivities((current) => current.map((item) => item.id === previous.id ? updatedActivity : item));
+      optimisticMutationRef.current = true;
+      setSyncing(true);
+      closePanel();
+    }
+    let response: Response;
+    let body: { error?: string; id?: string; activity?: { id: string }; activities?: { id: string }[] };
+    try {
+      response = await fetch(`/api/trips/${tripId}/activities`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          operation: splitTarget ? "split" : editing ? "update" : "create",
+          payload: splitTarget
+            ? {
+                activityId: splitTarget.id,
+                idempotencyKey: crypto.randomUUID(),
+                activity,
+                additionalActivities,
+              }
+            : editing
+            ? {
+                activityId: editing.id,
+                idempotencyKey: crypto.randomUUID(),
+                change: activity,
+              }
+            : { idempotencyKey: crypto.randomUUID(), activity, additionalActivities },
+        }),
+      });
+      body = (await response.json()) as typeof body;
+    } catch (caught) {
+      if (optimisticEdit) {
+        setActivities((current) => current.map((item) => item.id === previous.id ? previous : item));
+        optimisticMutationRef.current = false;
+        setSyncing(false);
+      }
+      setBusy(false);
+      setError(caught instanceof Error ? caught.message : "Couldn't save. Your entry is kept.");
+      return;
+    }
     setBusy(false);
     if (!response.ok) {
+      if (optimisticEdit) {
+        setActivities((current) => current.map((item) => item.id === previous.id ? previous : item));
+        optimisticMutationRef.current = false;
+        setSyncing(false);
+      }
       setError(body.error || "Couldn't save. Your entry is kept.");
       return;
     }
@@ -875,8 +919,15 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
       }
       void fetch(`/api/trips/${tripId}/activities`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: previous ? "update" : "delete", payload: previous ? { activityId: undoId, idempotencyKey: crypto.randomUUID(), change: previous } : { activityId: undoId, idempotencyKey: crypto.randomUUID() } }) }).then(() => load());
     });
-    closePanel();
-    await load(true);
+    if (optimisticEdit) {
+      etagRef.current = undefined;
+      await load(true, true);
+      optimisticMutationRef.current = false;
+      setSyncing(false);
+    } else {
+      closePanel();
+      await load(true);
+    }
   }
   async function itemAction(operation: "duplicate" | "delete", item: Activity) {
     if (!online) return;
@@ -960,6 +1011,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
     : null;
   return (
     <section className="new-itinerary rise-in">
+      {syncing && <div className="itinerary-sync-bar" role="status" aria-live="polite"><span>Saving itinerary changes</span></div>}
       <div className="itinerary-top">
         <div>
           <h1>Your journey</h1>
@@ -975,7 +1027,7 @@ export function ItineraryWorkspace({ tripId, tripTimezone }: { tripId: string; t
           const count = activities.filter(
             (activity) => activity.dayNumber === item.dayNumber,
           ).length;
-          const place = cityLabel(dayDestination(item, activities));
+          const place = dayLocations.find((location) => location.dayNumber === item.dayNumber)?.location || "";
           return (
             <button
               key={item.id}
