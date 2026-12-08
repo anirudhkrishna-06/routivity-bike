@@ -158,7 +158,10 @@ export function AnalyticsWorkspace({
   const selectedDay = days[selectedIndex];
   const actualThroughSelectedDay = selectedDay?.cumulativeActual || 0;
   const expectedThroughSelectedDay = selectedDay?.cumulativeExpected || 0;
-  const pace = spendingPercentage(actualThroughSelectedDay, expectedThroughSelectedDay);
+  const todayDay = days.find((day) => day.date === data?.money.today);
+  const actualToday = todayDay?.actual || 0;
+  const expectedToday = todayDay?.expected || 0;
+  const pace = spendingPercentage(actualToday, expectedToday);
   const displayedDays = days;
   const chartMaximum = Math.max(
     1,
@@ -184,7 +187,6 @@ export function AnalyticsWorkspace({
   });
   const totalExpected = days.at(-1)?.cumulativeExpected || 0;
   const totalActual = days.at(-1)?.cumulativeActual || 0;
-  const spendThroughLabel = selectedDay ? `Through Day ${selectedDay.number}` : "Trip spend";
 
   return (
     <section className="analytics-workspace rise-in">
@@ -205,19 +207,19 @@ export function AnalyticsWorkspace({
         <>
           <div className="analytics-kpis spending-kpis">
             <div>
-              <span>ACTUAL · {spendThroughLabel.toUpperCase()}</span>
-              <b>{money(actualThroughSelectedDay)}</b>
+              <span>ACTUAL · TODAY</span>
+              <b>{money(actualToday)}</b>
               <small>Trip total: {money(totalActual)}</small>
             </div>
             <div>
-              <span>EXPECTED · {spendThroughLabel.toUpperCase()}</span>
-              <b>{money(expectedThroughSelectedDay)}</b>
+              <span>EXPECTED · TODAY</span>
+              <b>{money(expectedToday)}</b>
               <small>Trip plan: {money(totalExpected)}</small>
             </div>
-            <div className={`spending-pace ${spendingPaceStatus(actualThroughSelectedDay, expectedThroughSelectedDay).toLowerCase().replaceAll(" ", "-")}`}>
+            <div className={`spending-pace ${spendingPaceStatus(actualToday, expectedToday).toLowerCase().replaceAll(" ", "-")}`}>
               <span>SPENDING PACE</span>
               <b>{pace === null ? "—" : `${pace}%`}</b>
-              <small>{spendingPaceStatus(actualThroughSelectedDay, expectedThroughSelectedDay)}</small>
+              <small>{spendingPaceStatus(actualToday, expectedToday)}</small>
             </div>
           </div>
 
