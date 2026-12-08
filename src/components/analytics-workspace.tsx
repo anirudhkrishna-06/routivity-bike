@@ -47,6 +47,69 @@ const dayLabel = (value: string) =>
     timeZone: "UTC",
   }).format(new Date(`${value}T12:00:00Z`));
 
+function BudgetCoveragePie({
+  title,
+  actual,
+  budget,
+  detail,
+}: {
+  title: string;
+  actual: number;
+  budget: number;
+  detail: string;
+}) {
+  const percent = spendingPercentage(actual, budget);
+  const covered = percent === null ? 0 : Math.min(percent, 100);
+  const circumference = 2 * Math.PI * 42;
+  const coveredLength = circumference * covered / 100;
+  const remaining = Math.max(0, budget - actual);
+
+  return (
+    <article className="budget-coverage-chart">
+      <div className="budget-coverage-heading">
+        <b>{title}</b>
+        <small>{detail}</small>
+      </div>
+      <div
+        className="budget-coverage-visual"
+        role="img"
+        aria-label={
+          budget > 0
+            ? `${title}: ${money(actual)} spent of ${money(budget)} budget, ${percent}% covered`
+            : `${title}: ${money(actual)} spent, no budget set`
+        }
+      >
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="budget-coverage-track" cx="50" cy="50" r="42" />
+          {budget > 0 && (
+            <circle
+              className={`budget-coverage-fill ${actual > budget ? "over" : ""}`}
+              cx="50"
+              cy="50"
+              r="42"
+              strokeDasharray={`${coveredLength} ${circumference - coveredLength}`}
+            />
+          )}
+        </svg>
+        <span className="budget-coverage-center">
+          <b>{percent === null ? "—" : `${percent}%`}</b>
+          <small>{percent === null ? "No budget" : "covered"}</small>
+        </span>
+      </div>
+      <div className="budget-coverage-values">
+        <span><i className="coverage-spent-key" />Spent <b>{money(actual)}</b></span>
+        <span><i className="coverage-remaining-key" />Remaining <b>{budget > 0 ? money(remaining) : "—"}</b></span>
+      </div>
+      {actual > budget && budget > 0 && (
+        <p className="budget-coverage-over">Over budget by {money(actual - budget)}</p>
+      )}
+      {budget <= 0 && actual > 0 && (
+        <p className="budget-coverage-over">No budget set for this period.</p>
+      )}
+    </article>
+  );
+}
+
 export function AnalyticsWorkspace({
   tripId,
   onOpenSettings,
@@ -157,6 +220,50 @@ export function AnalyticsWorkspace({
               <small>{spendingPaceStatus(actualThroughSelectedDay, expectedThroughSelectedDay)}</small>
             </div>
           </div>
+
+          <section className="analytics-card budget-coverage-card">
+            <div className="spending-section-heading">
+              <div>
+                <span className="section-label">BUDGET COVERAGE</span>
+                <h2>Budget covered</h2>
+                <p>See how much of your budget is spent for a day or the full trip.</p>
+              </div>
+              <div className="spending-controls">
+                <div className="spending-toggle" aria-label="Budget coverage period">
+                  <button className={period === "daily" ? "selected" : ""} onClick={() => setPeriod("daily")}>Daily</button>
+                  <button className={period === "cumulative" ? "selected" : ""} onClick={() => setPeriod("cumulative")}>Cumulative</button>
+                </div>
+                <label className="spending-category-filter">
+                  <span className="sr-only">Select a day for budget coverage</span>
+                  <select value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)}>
+                    {days.map((day) => (
+                      <option key={day.date} value={day.date}>Day {day.number} · {dayLabel(day.date)}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div className="budget-coverage-grid">
+              <BudgetCoveragePie
+                title={selectedDay ? `Day ${selectedDay.number}` : "Selected day"}
+                actual={period === "daily" ? selectedDay?.actual || 0 : actualThroughSelectedDay}
+                budget={period === "daily" ? selectedDay?.expected || 0 : expectedThroughSelectedDay}
+                detail={
+                  selectedDay
+                    ? period === "daily"
+                      ? dayLabel(selectedDay.date)
+                      : `Through Day ${selectedDay.number} · ${dayLabel(selectedDay.date)}`
+                    : "Choose a trip day"
+                }
+              />
+              <BudgetCoveragePie
+                title="Overall trip"
+                actual={totalActual}
+                budget={totalExpected}
+                detail="Full trip budget"
+              />
+            </div>
+          </section>
 
           <section className="analytics-card spending-trend-card">
             <div className="spending-section-heading">
